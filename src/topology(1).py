@@ -1,31 +1,142 @@
-# Agent Rules for Project: Campus 3-Layer Network (Mininet/FRRouting)
+#!/usr/bin/env python3
+"""
+Campus 3-Layer Network Topology with DMZ
+Phase 1: Topology Design & OSPF Routing
+"""
 
-## 1. Project Overview
-This project simulates a Campus 3-Layer Network (Core - Distribution - Access) with a DMZ using Mininet and FRRouting (OSPF).
-Key features include OSPF routing, NAT/PAT, ACLs/Firewalls, and threshold-based load balancing using Python.
+from mininet.topo import Topo
+from mininet.net import Mininet
+from mininet.node import Node
+from mininet.log import setLogLevel, info
+from mininet.cli import CLI
+from mininet.link import TCLink
+import os
 
-## 2. Directory Structure Conventions
-- `/src/`: All Python scripts (Mininet topology, load balancing loop, monitoring, etc.) and shell scripts (acl.sh).
-- `/report/`: LaTeX files for the final report.
-- `/logs/` or `/output/`: Any generated PCAP files, syslogs, Matplotlib charts, or heatmaps.
+class LinuxRouter(Node):
+    """A Node with IP forwarding enabled, acting as a router."""
+    def config(self, **params):
+        super(LinuxRouter, self).config(**params)
+        self.cmd('sysctl net.ipv4.ip_forward=1')
 
-## 3. Technology Stack & Rules
-- **Mininet**: Used for topology creation. Must define Core, Distribution, Access layers + DMZ.
-- **Routing**: OSPF must be used (via FRRouting/Quagga). Show route convergence and redundant links (HA).
-- **NAT**: PAT (Overload) for inside hosts. Static NAT for DMZ servers.
-- **Security (ACL)**: `acl.sh` script to apply/drop rules. Standard ACLs near destinations, Extended ACLs near sources. Block all ports except 80/443 for DMZ.
-- **Load Balancing**: Monitor throughput. If Server 1 > 80%, forward to Server 2. If < 20%, revert. MUST implement anti-flapping (hold-down timer, EWMA).
-- **Documentation**: Provide detailed logs, latency/throughput comparisons with and without NAT/ACL.
+    def terminate(self):
+        self.cmd('sysctl net.ipv4.ip_forward=0')
+        super(LinuxRouter, self).terminate()
 
-## 4. Quality & Grading Criteria (Must Achieve "Mức 3/4" Level)
-- Explain **WHY** we place L3 at Distribution, **WHY** Standard ACL is placed near destination.
-- Show High Availability (link down -> convergence time).
-- Generate Threat Intelligence Heatmap from ACL drops (simulate Ping sweep/port scan).
-- Show Cross-Validation metrics (graphs must align logically with load-balancing events).
-- If implementing Mức 4 (Bonus): Use Machine Learning (ARIMA/LSTM) for predictive load balancing, or Dynamic ACL via Python Syslog parsing.
+class CampusTopo(Topo):
+    def build(self, **_opts):
+        # 1. Add Routers
+        core = self.addNode('core', cls=LinuxRouter, ip='10.0.0.1/30')
+        dist1 = self.addNode('dist1', cls=LinuxRouter, ip='10.0.0.2/30')
+        dist2 = self.addNode('dist2', cls=LinuxRouter, ip='10.0.0.6/30')
 
-## 5. Agent Instructions
-- **Do not overwrite working network configs without backing up.**
-- **Always verify network convergence (ping, show ip route) after topology changes.**
-- **Code must be well-commented in Vietnamese or English** to explain the design decisions according to the grading criteria.
-- **Report updates**: Whenever an experiment is successful, automatically extract logs/graphs and update the LaTeX report in `/report/main.tex`.
+        # 2. Add Switches
+        acc1 = self.addSwitch('acc1') 
+        acc2 = self.addSwitch('acc2') 
+        dmz_sw = self.addSwitch('dmz_sw')
+
+        # 3. Add Hosts
+        hr_pc = self.addHost('hr_pc', ip='192.168.10.10/24', defaultRoute='via 192.168.10.1')
+        it_pc = self.addHost('it_pc', ip='192.168.20.10/24', defaultRoute='via 192.168.20.1')
+        server1 = self.addHost('server1', ip='172.16.1.10/24', defaultRoute='via 172.16.1.1')
+        server2 = self.addHost('server2', ip='172.16.1.20/24', defaultRoute='via 172.16.1.1')
+
+        # 4. Add Links
+        self.addLink(core, dist1, intfName1='core-eth1', intfName2='dist1-eth1', params1={'ip': '10.0.0.1/30'}, params2={'ip': '10.0.0.2/30'})
+        self.addLink(core, dist2, intfName1='core-eth2', intfName2='dist2-eth1', params1={'ip': '10.0.0.5/30'}, params2={'ip': '10.0.0.6/30'})
+        self.addLink(dist1, dist2, intfName1='dist1-eth2', intfName2='dist2-eth2', params1={'ip': '10.0.0.9/30'}, params2={'ip': '10.0.0.10/30'})
+
+        self.addLink(dist1, acc1, intfName1='dist1-eth3', params1={'ip': '192.168.10.1/24'})
+        self.addLink(dist2, acc2, intfName1='dist2-eth3', params1={'ip': '192.168.20.1/24'})
+        
+        self.addLink(dist2, acc1, intfName1='dist2-eth4', params1={'ip': '192.168.10.2/24'})
+        self.addLink(dist1, acc2, intfName1='dist1-eth4', params1={'ip': '192.168.20.2/24'})
+
+        self.addLink(core, dmz_sw, intfName1='core-eth3', params1={'ip': '172.16.1.1/24'})
+
+        self.addLink(hr_pc, acc1)
+        self.addLink(it_pc, acc2)
+        self.addLink(server1, dmz_sw)
+        self.addLink(server2, dmz_sw)
+
+def setup_ospf(net):
+    info('*** Setting up OSPF...\\n')
+    os.system('mkdir -p /tmp/frr')
+    os.system('chmod 777 /tmp/frr')
+    
+    configs = {
+        'core': '''
+hostname core
+password zebra
+router ospf
+ ospf router-id 1.1.1.1
+ network 10.0.0.0/30 area 0
+ network 10.0.0.4/30 area 0
+ network 172.16.1.0/24 area 0
+!
+''',
+        'dist1': '''
+hostname dist1
+password zebra
+router ospf
+ ospf router-id 2.2.2.2
+ network 10.0.0.0/30 area 0
+ network 10.0.0.8/30 area 0
+ network 192.168.10.0/24 area 0
+ network 192.168.20.0/24 area 0
+!
+''',
+        'dist2': '''
+hostname dist2
+password zebra
+router ospf
+ ospf router-id 3.3.3.3
+ network 10.0.0.4/30 area 0
+ network 10.0.0.8/30 area 0
+ network 192.168.20.0/24 area 0
+ network 192.168.10.0/24 area 0
+!
+'''
+    }
+
+    for node_name, config in configs.items():
+        router = net.get(node_name)
+        cfg_path = f'/tmp/frr/{node_name}.conf'
+        with open(cfg_path, 'w') as f:
+            f.write(config)
+        
+        # We run them using the default users but make sure config is readable
+        os.system(f'chmod 644 {cfg_path}')
+        # chown to frr user if needed, but mininet runs as root. FRR typically drops privileges to frr user.
+        os.system(f'chown frr:frr {cfg_path} 2>/dev/null')
+        
+        router.cmd(f'/usr/lib/frr/zebra -f {cfg_path} -d -z /tmp/frr/{node_name}.api -i /tmp/frr/{node_name}_zebra.pid')
+        router.cmd(f'/usr/lib/frr/ospfd -f {cfg_path} -d -z /tmp/frr/{node_name}.api -i /tmp/frr/{node_name}_ospfd.pid')
+        info(f'--- Started FRR on {node_name}\\n')
+
+def stop_ospf():
+    info('*** Stopping OSPF...\\n')
+    os.system('killall -9 zebra ospfd 2>/dev/null')
+    os.system('rm -rf /tmp/frr')
+
+def run():
+    stop_ospf() # Clean up leftovers
+    topo = CampusTopo()
+    net = Mininet(topo=topo, link=TCLink, controller=None)
+    net.start()
+    
+    setup_ospf(net)
+    
+    info('*** Waiting 5s for OSPF convergence...\\n')
+    import time
+    time.sleep(5)
+    
+    info('*** Routing Table on Core Router:\\n')
+    info(net['core'].cmd('ip route'))
+    
+    CLI(net)
+    net.stop()
+    stop_ospf()
+
+if __name__ == '__main__':
+    setLogLevel('info')
+    run()

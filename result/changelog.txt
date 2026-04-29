@@ -5,3 +5,4 @@
 - **File Update (`src/topology(1).py`)**: The file was incorrectly updated by the user to contain the agent rules markdown content. It previously held Python mininet code or was empty.
 - **File Creation (`AGENT_RULES.md`)**: Added the official rules, constraints, and project requirements to guide all subsequent agent actions across the workspace. A new rule regarding Git usage and change logging in the `/result/` folder was appended to this file.
 - **File Creation (`result/changelog.txt`)**: Initialized the changelog to track all major modifications to the workspace.
+- **Phase 1 Implementation (`src/topology(1).py`)**: Rewrote the Mininet topology script. Created 3-layer architecture (Core, Dist, Access + DMZ). Designed IP subnets and integrated FRRouting (zebra/ospfd) to automatically run OSPF on Core, Dist1, and Dist2.
