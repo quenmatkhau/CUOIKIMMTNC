@@ -30,9 +30,9 @@ class CampusTopo(Topo):
         dist2 = self.addNode('dist2', cls=LinuxRouter, ip='10.0.0.6/30')
 
         # 2. Add Switches
-        acc1 = self.addSwitch('acc1') 
-        acc2 = self.addSwitch('acc2') 
-        dmz_sw = self.addSwitch('dmz_sw')
+        acc1 = self.addSwitch('acc1', dpid='0000000000000001') 
+        acc2 = self.addSwitch('acc2', dpid='0000000000000002') 
+        dmz_sw = self.addSwitch('dmz_sw', dpid='0000000000000003')
 
         # 3. Add Hosts
         hr_pc = self.addHost('hr_pc', ip='192.168.10.10/24', defaultRoute='via 192.168.10.1')
