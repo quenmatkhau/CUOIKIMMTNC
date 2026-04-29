@@ -39,6 +39,7 @@ class CampusTopo(Topo):
         it_pc = self.addHost('it_pc', ip='192.168.20.10/24', defaultRoute='via 192.168.20.1')
         server1 = self.addHost('server1', ip='172.16.1.10/24', defaultRoute='via 172.16.1.1')
         server2 = self.addHost('server2', ip='172.16.1.20/24', defaultRoute='via 172.16.1.1')
+        outside = self.addHost('outside', ip='203.0.113.10/24', defaultRoute='via 203.0.113.1')
 
         # 4. Add Links
         self.addLink(core, dist1, intfName1='core-eth1', intfName2='dist1-eth1', params1={'ip': '10.0.0.1/30'}, params2={'ip': '10.0.0.2/30'})
@@ -52,6 +53,9 @@ class CampusTopo(Topo):
         self.addLink(dist1, acc2, intfName1='dist1-eth4', params1={'ip': '192.168.20.2/24'})
 
         self.addLink(core, dmz_sw, intfName1='core-eth3', params1={'ip': '172.16.1.1/24'})
+        
+        # Outside (Internet) Link
+        self.addLink(core, outside, intfName1='core-eth4', params1={'ip': '203.0.113.1/24'})
 
         self.addLink(hr_pc, acc1)
         self.addLink(it_pc, acc2)
@@ -113,6 +117,25 @@ router ospf
         router.cmd(f'/usr/lib/frr/ospfd -f {cfg_path} -d -z /tmp/frr/{node_name}.api -i /tmp/frr/{node_name}_ospfd.pid')
         info(f'--- Started FRR on {node_name}\\n')
 
+def setup_nat(net):
+    info('*** Setting up NAT/PAT on Core Router...\\n')
+    core = net.get('core')
+    
+    # PAT (Overload) for Inside (HR, IT) -> Outside
+    core.cmd('iptables -t nat -A POSTROUTING -o core-eth4 -s 192.168.10.0/24 -j MASQUERADE')
+    core.cmd('iptables -t nat -A POSTROUTING -o core-eth4 -s 192.168.20.0/24 -j MASQUERADE')
+    
+    # Static NAT for DMZ Servers
+    # Mapping Server1 (172.16.1.10) to Public IP 203.0.113.100
+    core.cmd('iptables -t nat -A PREROUTING -i core-eth4 -d 203.0.113.100 -j DNAT --to-destination 172.16.1.10')
+    core.cmd('iptables -t nat -A POSTROUTING -o core-eth4 -s 172.16.1.10 -j SNAT --to-source 203.0.113.100')
+    
+    # Mapping Server2 (172.16.1.20) to Public IP 203.0.113.200
+    core.cmd('iptables -t nat -A PREROUTING -i core-eth4 -d 203.0.113.200 -j DNAT --to-destination 172.16.1.20')
+    core.cmd('iptables -t nat -A POSTROUTING -o core-eth4 -s 172.16.1.20 -j SNAT --to-source 203.0.113.200')
+    
+    info('--- NAT Configuration Applied\\n')
+
 def stop_ospf():
     info('*** Stopping OSPF...\\n')
     os.system('killall -9 zebra ospfd 2>/dev/null')
@@ -125,6 +148,7 @@ def run():
     net.start()
     
     setup_ospf(net)
+    setup_nat(net)
     
     info('*** Waiting 5s for OSPF convergence...\\n')
     import time
