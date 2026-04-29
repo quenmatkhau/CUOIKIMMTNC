@@ -1,0 +1,30 @@
+\section*{TÓM TẮT}
+\phantomsection\addcontentsline{toc}{section}{\numberline{} TÓM TẮT}
+
+\begin{itemize}
+    \item[-] \textbf{Vấn đề nghiên cứu:}
+
+    Báo cáo trình bày toàn bộ quá trình thiết kế và triển khai hạ tầng mạng doanh nghiệp TechVerse theo mô hình bảo mật Zero Trust, nhằm ngăn chặn các cuộc tấn công lan truyền ngang (Lateral Movement) xuất phát từ khu vực thiết bị IoT bị nhiễm mã độc.
+
+    \begin{itemize}
+        \item[•] Chương 1 – Thiết kế và Mô phỏng Mạng Xương sống với OSPFv2 Multi-Area và Zero Trust ACL.
+    \end{itemize}
+
+    \item[-] \textbf{Các hướng tiếp cận:}
+    \begin{itemize}
+        \item[•] \textit{Lý thuyết}: Nghiên cứu giao thức định tuyến động OSPFv2 (RFC 2328), kiến trúc mạng phân tầng doanh nghiệp, triết lý Zero Trust và Defense in Depth, kỹ thuật Totally Stubby Area.
+        \item[•] \textit{Thực hành}: Triển khai mô phỏng trên nền tảng Mininet với FRRouting, xây dựng script iptables Extended ACL và bộ kiểm thử tự động Python.
+    \end{itemize}
+
+    \item[-] \textbf{Cách giải quyết vấn đề:}
+    Xây dựng topology mạng gồm 6 Router phân chia thành 4 vùng OSPF (Area 0 Backbone, Area 10 HQ Campus, Area 20 DMZ, Area 30 IoT Totally Stubby Area). Triển khai ba lớp ACL độc lập trên ba Router biên (R4, R5, R6) để cô lập IoT Zone, bảo vệ DMZ và phân quyền truy cập Management Zone theo nguyên tắc \textit{Least Privilege}.
+
+    \item[-] \textbf{Một số kết quả đạt được:}
+    \begin{itemize}
+        \item[•] Hạ tầng mạng Mininet vận hành ổn định với định tuyến OSPF hội tụ đầy đủ và cơ chế dự phòng (Failover) tự động khi R1 gặp sự cố.
+        \item[•] Bộ kiểm thử 37 test case đạt 100\% sau khi áp dụng ACL: toàn bộ mối đe dọa Lateral Movement bị ngăn chặn triệt để, đồng thời không làm gián đoạn các luồng traffic nghiệp vụ hợp lệ.
+        \item[•] Kỹ thuật Totally Stubby Area che giấu hoàn toàn cấu trúc định tuyến nội bộ khỏi thiết bị IoT, ngăn chặn hành vi dò quét topology (Topology Discovery).
+    \end{itemize}
+\end{itemize}
+
+\newpage

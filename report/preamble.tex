@@ -1,0 +1,173 @@
+%% 1. CÀI ĐẶT CƠ BẢN & LỚP VĂN BẢN
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[fontsize=13pt]{scrextend}
+\usepackage{booktabs} % Để tạo bảng chuyên nghiệp
+\usepackage{tikz}
+\usepackage{tcolorbox}
+\usepackage[T1]{fontenc}
+ 
+%% 2. BỐ CỤC TRANG & CANH LỀ
+\usepackage[paperheight=29.7cm,paperwidth=21cm,right=2cm,left=3.5cm,top=3.5cm,bottom=3.5cm,twoside]{geometry}
+ 
+ 
+%% 3. NGÔN NGỮ, FONT CHỮ & ĐỊNH DẠNG ĐOẠN VĂN
+\usepackage[vietnamese]{babel}
+\usepackage{mathptmx} % Font Times New Roman
+\usepackage{indentfirst}
+\renewcommand{\baselinestretch}{1}
+\setlength{\parskip}{6pt}
+\setlength{\parindent}{1cm}
+ 
+ 
+%% 4. TÙY CHỈNH CÁC CẤP ĐỀ MỤC (SECTION, SUBSECTION,...)
+\usepackage{titlesec}
+\setcounter{secnumdepth}{4}
+ 
+% Định dạng cho các chương CÓ ĐÁNH SỐ 
+\titleformat{\section}[display] % Thêm [display] để tương thích với \centering
+  {\fontsize{16pt}{0pt}\selectfont \bfseries \centering}
+  {CHƯƠNG \Roman{section}.}
+  {0.5em}
+  {}
+\titlespacing*{\section}{0pt}{0pt}{15pt}
+ 
+% LỆNH SỬA LỖI: Định dạng cho các chương KHÔNG ĐÁNH SỐ
+\titleformat{name=\section,numberless}[display]
+  {\fontsize{16pt}{0pt}\selectfont \bfseries \centering}
+  {}
+  {0em}
+  {}
+ 
+% Định dạng cho các mục con
+\titleformat*{\subsection}{\fontsize{14pt}{0pt}\selectfont \bfseries}
+\titlespacing*{\subsection}{0pt}{3pt}{0pt}
+ 
+\titleformat*{\subsubsection}{\fontsize{13pt}{0pt}\selectfont \bfseries \itshape}
+\titlespacing*{\subsubsection}{0pt}{6pt}{0pt}
+ 
+\titleformat*{\paragraph}{\fontsize{13pt}{0pt}\selectfont \itshape}
+\titlespacing*{\paragraph}{0pt}{0pt}{0pt}
+ 
+% Định dạng đoạn văn
+\titleformat{\paragraph}
+  {\normalfont\fontsize{13pt}{0pt}\selectfont\itshape}
+  {\theparagraph}
+  {1em}
+  {}
+\titlespacing*{\paragraph}{0pt}{0.5ex plus 0.5ex minus .2ex}{0.5ex plus .2ex}
+ 
+ 
+%% 5. HÌNH ẢNH, BẢNG BIỂU & CHÚ THÍCH (CAPTION)
+\usepackage[nottoc]{tocbibind}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage[table,xcdraw]{xcolor}
+\usepackage[font=normal]{caption}
+\usepackage{array}
+ 
+\renewcommand{\figurename}{\fontsize{12pt}{0pt}\selectfont Hình}
+\renewcommand{\thefigure}{\thesection.\arabic{figure}}
+\captionsetup[figure]{labelsep=space}
+ 
+\renewcommand{\tablename}{\fontsize{12pt}{0pt}\selectfont Bảng}
+\renewcommand{\thetable}{\thesection.\arabic{table}}
+\captionsetup[table]{labelsep=space}
+ 
+\newcolumntype{s}{>{\hsize=.3\hsize}X}
+\newcolumntype{y}{>{\hsize=.4\hsize}X}
+\newcolumntype{d}{>{\hsize=.1\hsize}X}
+\newcolumntype{a}{>{\hsize=1.1\hsize}X}
+\newcolumntype{g}{>{\hsize=5\hsize}X}
+\renewcommand{\tabularxcolumn}[1]{>{\small}m{#1}}
+ 
+ 
+%% 6. KHỐI LỆNH (CODE LISTINGS) 
+\usepackage{listings}
+\usepackage{xcolor}
+ 
+\lstdefinestyle{customcode}{
+    backgroundcolor=\color{black!5},
+    basicstyle=\small\ttfamily,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{black!50},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{blue},
+    commentstyle=\color{green!60!black},
+    stringstyle=\color{purple},
+    showstringspaces=false,
+    tabsize=2,
+    captionpos=b
+}
+% Đổi tên và định dạng số thứ tự cho Khối lệnh
+\renewcommand{\lstlistingname}{Khối lệnh}
+% LƯU Ý: Lệnh \renewcommand{\thelstlisting} sẽ được định nghĩa ở mục 10 sau khi nạp chngcntr
+ 
+ 
+%% 7. TOÁN HỌC & CÁC MÔI TRƯỜNG ĐỊNH LÝ
+\renewcommand{\theequation}{\thesection.\arabic{equation}}
+\newtheorem{theorem}{Định lý}[section]
+\newtheorem{defn}[theorem]{Định nghĩa}
+\newtheorem{corollary}[theorem]{Hệ quả}
+\newtheorem{lemma}[theorem]{Bổ đề}
+ 
+ 
+%% 8. TÀI LIỆU THAM KHẢO
+\usepackage{natbib}
+\bibliographystyle{apalike}
+ 
+%% 9. CÁC GÓI BỔ SUNG KHÁC
+\usepackage{wrapfig}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+\usetikzlibrary{fit,positioning}
+\usepackage{soul}
+\usepackage{colortbl}
+\usepackage{forloop}
+\usepackage{enumitem}
+\usepackage{lipsum} % Xóa đi nếu không cần tạo văn bản mẫu
+ 
+\definecolor{LightCyan}{rgb}{0.88,1,1}
+\newcounter{loopcntr}
+\newcommand{\rpt}[2][1]{\forloop{loopcntr}{0}{\value{loopcntr}<#1}{#2}}
+\setitemize{itemsep=0pt,leftmargin=1.25cm,topsep = 3pt}
+ 
+ 
+%% 10. ĐÁNH SỐ TỰ ĐỘNG & LIÊN KẾT 
+\usepackage{chngcntr}      % Nạp gói quản lý bộ đếm
+\usepackage[unicode, plainpages=false, pdfpagelabels=true, hidelinks]{hyperref}
+ 
+% Cấu hình bộ đếm cho các môi trường
+\counterwithin{subsection}{section}
+\counterwithin{subsubsection}{subsection}
+\counterwithin{figure}{section}
+\counterwithin{table}{section}
+\counterwithin{equation}{section}
+ 
+ 
+%% 11. ĐỊNH NGHĨA LẠI TÊN CÁC THÀNH PHẦN CỦA TÀI LIỆU
+\AtBeginDocument{%
+  \renewcommand{\contentsname}{MỤC LỤC}
+  \renewcommand{\listfigurename}{DANH MỤC HÌNH VẼ}
+  \renewcommand{\listtablename}{DANH MỤC BẢNG BIỂU}
+  \renewcommand{\refname}{TÀI LIỆU THAM KHẢO}
+}
+
+
+%% 12. CÁC BIẾN TOÀN CỤC SỬ DỤNG TRONG BÁO CÁO
+\newcommand{\khoa}{CÔNG NGHỆ THÔNG TIN}
+\newcommand{\mon}{BÁO CÁO MÔN HỌC}
+\newcommand{\chuyennganh}{MẠNG MÁY TÍNH NÂNG CAO}
+\newcommand{\de}{TÁI THIẾT KẾ HẠ TẦNG MẠNG DOANH NGHIỆP THEO MÔ HÌNH ZERO TRUST}
+\newcommand{\gvhd}{ThS. LÊ VIẾT THANH}
+\newcommand{\svmot}{VƯƠNG GIA BẢO - 52400068}
+\newcommand{\svhai}{}
+\newcommand{\lop}{24050401}
+\newcommand{\khoahoc}{26}
+\newcommand{\nam}{2026}

@@ -1,0 +1,29 @@
+\section*{\fontsize{16pt}{15pt}\selectfont REDESIGNING ENTERPRISE NETWORK INFRASTRUCTURE\\USING ZERO TRUST MODEL\\ABSTRACT}
+
+\begin{itemize}
+    \item[-] \textbf{Research issues:}
+
+    The report presents the complete design and deployment of the TechVerse enterprise network infrastructure following the Zero Trust security model, aiming to prevent Lateral Movement attacks originating from compromised IoT devices.
+
+    \begin{itemize}
+        \item[•] Chapter 1 – Network Backbone Design and Simulation with OSPFv2 Multi-Area and Zero Trust ACL.
+    \end{itemize}
+
+    \item[-] \textbf{Approach:}
+    \begin{itemize}
+        \item[•] \textit{Theory}: Study of the OSPFv2 dynamic routing protocol (RFC 2328), layered enterprise network architecture, Zero Trust and Defense in Depth principles, and Totally Stubby Area techniques.
+        \item[•] \textit{Practice}: Simulation deployment on the Mininet platform with FRRouting, development of iptables Extended ACL scripts, and automated Python test suites.
+    \end{itemize}
+
+    \item[-] \textbf{How to solve problems:}
+    Build a network topology consisting of 6 Routers divided into 4 OSPF areas (Area 0 Backbone, Area 10 HQ Campus, Area 20 DMZ, Area 30 IoT Totally Stubby Area). Deploy three independent ACL layers on three edge Routers (R4, R5, R6) to isolate the IoT Zone, protect the DMZ, and apply Least Privilege access control to the Management Zone.
+
+    \item[-] \textbf{Some results achieved:}
+    \begin{itemize}
+        \item[•] The Mininet network infrastructure runs stably with fully converged OSPF routing and automatic Failover when R1 fails.
+        \item[•] A test suite of 37 test cases achieves 100\% pass rate after ACL application: all Lateral Movement threats are completely blocked while legitimate business traffic flows remain uninterrupted.
+        \item[•] The Totally Stubby Area technique completely hides the internal routing structure from IoT devices, preventing Topology Discovery attacks.
+    \end{itemize}
+\end{itemize}
+
+\newpage

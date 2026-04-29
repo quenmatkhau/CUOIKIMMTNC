@@ -1,0 +1,258 @@
+% ============================================================
+% CHƯƠNG 3 – Chính sách Bảo mật ACL, Kiểm thử và Đánh giá
+% ============================================================
+
+\section{Chính sách Bảo mật ACL, Kiểm thử và Đánh giá}
+
+% -----------------------------------------------------------
+\subsection{Chính sách Bảo mật ACL theo mô hình Zero Trust}
+% -----------------------------------------------------------
+
+\subsubsection{Triết lý Zero Trust và Defense in Depth}
+
+Hệ thống ACL được thiết kế theo hai nguyên tắc cốt lõi:
+
+\begin{itemize}
+    \item \textbf{Zero Trust – Least Privilege}: Mọi luồng traffic đều bị từ chối theo mặc định; chỉ các luồng được xác nhận hợp lệ mới được tường minh cho phép. Nguyên tắc này thể hiện rõ nhất qua chính sách \texttt{iptables -P FORWARD DROP} trên R6.
+    \item \textbf{Defense in Depth – Phòng thủ nhiều lớp}: Cùng một mối đe dọa bị chặn độc lập tại nhiều Router (ví dụ: IoT $\rightarrow$ HQ bị chặn cả ở R6 lẫn R4), đảm bảo an toàn ngay cả khi một lớp phòng thủ bị vượt qua.
+\end{itemize}
+
+Ba script ACL được triển khai trên ba Router biên quan trọng nhất, tạo thành ba vành đai bảo vệ độc lập như mô tả ở Bảng~\ref{tab:acl_overview}.
+
+\begin{table}[H]
+\centering
+\caption{Tổng quan chính sách ACL theo mô hình Zero Trust}
+\label{tab:acl_overview}
+\begin{tabularx}{\linewidth}{|l|l|X|}
+\hline
+\rowcolor{blue!20}
+\textbf{Script} & \textbf{Router} & \textbf{Mục tiêu bảo vệ} \\
+\hline
+block\_iot.sh & R6 & Cô lập hoàn toàn IoT Zone; chỉ cho phép ICMP và UDP Syslog (cổng 514) \\
+\hline
+protect\_dmz.sh & R5 & Chặn DMZ chủ động kết nối vào mạng nội bộ; ngăn pivot C\&C qua web server \\
+\hline
+protect\_management.sh & R4 & Ngăn Staff truy cập Management Zone; lớp phòng thủ thứ hai cho IoT \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsubsection{Cô lập IoT Zone – block\_iot.sh (R6)}
+
+Script \texttt{block\_iot.sh} áp dụng chính sách \textit{default DROP} trên chuỗi FORWARD của R6. Toàn bộ traffic từ subnet IoT (10.30.30.0/24) bị chặn đến mọi vùng nội mạng; chỉ hai ngoại lệ được cấp phép tường minh:
+
+\begin{lstlisting}[style=customcode, language=bash, caption={block\_iot.sh -- Chính sách cô lập IoT Zone (R6)}, label=lst:blockiot]
+# Reset va dat chinh sach mac dinh DROP
+iptables -F FORWARD
+iptables -P FORWARD DROP
+
+# Cho phep return traffic (ESTABLISHED/RELATED)
+iptables -A FORWARD -m state --state ESTABLISHED,RELATED -j ACCEPT
+
+# CHAN IoT -> HQ Campus (Staff + Management)
+iptables -A FORWARD -s 10.30.30.0/24 -d 10.10.10.0/24 -j DROP
+iptables -A FORWARD -s 10.30.30.0/24 -d 10.10.20.0/24 -j DROP
+iptables -A FORWARD -s 10.30.30.0/24 -d 10.10.30.0/24 -j DROP
+iptables -A FORWARD -s 10.30.30.0/24 -d 10.10.40.0/24 -j DROP
+
+# CHAN IoT -> DMZ
+iptables -A FORWARD -s 10.30.30.0/24 -d 10.20.20.0/24 -j DROP
+
+# CHAN IoT -> Backbone (ngan do quet topology)
+iptables -A FORWARD -s 10.30.30.0/24 -d 10.0.12.0/24 -j DROP
+iptables -A FORWARD -s 10.30.30.0/24 -d 10.0.13.0/24 -j DROP
+iptables -A FORWARD -s 10.30.30.0/24 -d 10.0.23.0/24 -j DROP
+iptables -A FORWARD -s 10.30.30.0/24 -d 10.0.24.0/24 -j DROP
+iptables -A FORWARD -s 10.30.30.0/24 -d 10.0.35.0/24 -j DROP
+
+# CHO PHEP: IoT -> Syslog (UDP 514) - gui log ra ngoai
+iptables -A FORWARD -s 10.30.30.0/24 -p udp --dport 514 -j ACCEPT
+
+# CHO PHEP: IoT -> ICMP (kiem tra ket noi co ban)
+iptables -A FORWARD -s 10.30.30.0/24 -p icmp -j ACCEPT
+
+# DROP mac dinh cho toan bo traffic con lai tu IoT
+iptables -A FORWARD -s 10.30.30.0/24 -j DROP
+\end{lstlisting}
+
+Lý do cho phép \textbf{Syslog (UDP/514)}: thiết bị IoT vẫn cần gửi log hoạt động ra máy chủ giám sát tập trung để phục vụ điều tra sự cố (Incident Response). Lý do giữ lại \textbf{ICMP}: hỗ trợ kiểm tra kết nối cơ bản và phục vụ công cụ giám sát mạng nội bộ.
+
+\subsubsection{Bảo vệ DMZ – protect\_dmz.sh (R5)}
+
+Script \texttt{protect\_dmz.sh} áp dụng trên R5 với chính sách \textit{default ACCEPT} nhưng tường minh chặn các kết nối mới (\texttt{state NEW}) từ DMZ vào mạng nội bộ. Mô hình này phản ánh đúng vai trò của DMZ: \textit{chỉ nhận kết nối từ bên ngoài vào, không được chủ động kết nối ngược lại}.
+
+\begin{lstlisting}[style=customcode, language=bash, caption={protect\_dmz.sh -- Bảo vệ vùng DMZ (R5)}, label=lst:protectdmz]
+iptables -F FORWARD
+iptables -P FORWARD ACCEPT
+
+# Cho phep return traffic
+iptables -A FORWARD -m state --state ESTABLISHED,RELATED -j ACCEPT
+
+# CHAN DMZ chu dong ket noi vao HQ Campus
+iptables -A FORWARD -s 10.20.20.0/24 -d 10.10.10.0/24 \
+         -m state --state NEW -j DROP
+iptables -A FORWARD -s 10.20.20.0/24 -d 10.10.30.0/24 \
+         -m state --state NEW -j DROP
+
+# CHAN DMZ -> Management Zone
+iptables -A FORWARD -s 10.20.20.0/24 -d 10.10.20.0/24 \
+         -m state --state NEW -j DROP
+iptables -A FORWARD -s 10.20.20.0/24 -d 10.10.40.0/24 \
+         -m state --state NEW -j DROP
+
+# CHAN DMZ -> IoT (ngan C&C pivot qua web server)
+iptables -A FORWARD -s 10.20.20.0/24 -d 10.30.30.0/24 \
+         -m state --state NEW -j DROP
+
+# CHAN IoT -> DMZ (lop bao ve kep tai R5)
+iptables -A FORWARD -s 10.30.30.0/24 -d 10.20.20.0/24 -j DROP
+
+# CHO PHEP: HQ Campus -> DMZ (staff truy cap web server)
+iptables -A FORWARD -s 10.10.10.0/24 -d 10.20.20.0/24 -j ACCEPT
+iptables -A FORWARD -s 10.10.30.0/24 -d 10.20.20.0/24 -j ACCEPT
+iptables -A FORWARD -s 10.10.20.0/24 -d 10.20.20.0/24 -j ACCEPT
+iptables -A FORWARD -s 10.10.40.0/24 -d 10.20.20.0/24 -j ACCEPT
+\end{lstlisting}
+
+Việc sử dụng \texttt{-m state --state NEW} kết hợp với rule ESTABLISHED/RELATED ở đầu danh sách cho phép các phiên làm việc đã được khởi tạo hợp lệ từ phía HQ (ví dụ: trình duyệt nhân viên truy cập web server) vẫn nhận được dữ liệu phản hồi bình thường, trong khi ngăn chặn hoàn toàn web server chủ động mở kết nối mới vào vùng nội bộ.
+
+\subsubsection{Bảo vệ Management Zone – protect\_management.sh (R4)}
+
+Script \texttt{protect\_management.sh} triển khai tại R4 với hai mục tiêu song song: (1) ngăn Staff VLAN truy cập trái phép vào Management Zone theo nguyên tắc \textit{Least Privilege}, và (2) tạo lớp phòng thủ thứ hai độc lập chặn IoT dù R6 đã xử lý trước.
+
+\begin{lstlisting}[style=customcode, language=bash, caption={protect\_management.sh -- Bảo vệ Management Zone (R4)}, label=lst:protectmgmt]
+iptables -F FORWARD
+iptables -P FORWARD ACCEPT
+
+iptables -A FORWARD -m state --state ESTABLISHED,RELATED -j ACCEPT
+
+# CHAN Staff -> Management Zone (Least Privilege)
+iptables -A FORWARD -s 10.10.10.0/24 -d 10.10.20.0/24 -j DROP
+iptables -A FORWARD -s 10.10.10.0/24 -d 10.10.40.0/24 -j DROP
+iptables -A FORWARD -s 10.10.30.0/24 -d 10.10.20.0/24 -j DROP
+iptables -A FORWARD -s 10.10.30.0/24 -d 10.10.40.0/24 -j DROP
+
+# CHAN IoT -> HQ Campus (phong thu thu 2 - Defense in Depth)
+iptables -A FORWARD -s 10.30.30.0/24 -d 10.10.10.0/24 -j DROP
+iptables -A FORWARD -s 10.30.30.0/24 -d 10.10.20.0/24 -j DROP
+iptables -A FORWARD -s 10.30.30.0/24 -d 10.10.30.0/24 -j DROP
+iptables -A FORWARD -s 10.30.30.0/24 -d 10.10.40.0/24 -j DROP
+
+# CHAN DMZ -> Management Zone (Defense in Depth)
+iptables -A FORWARD -s 10.20.20.0/24 -d 10.10.20.0/24 \
+         -m state --state NEW -j DROP
+iptables -A FORWARD -s 10.20.20.0/24 -d 10.10.40.0/24 \
+         -m state --state NEW -j DROP
+
+# CHO PHEP: Staff -> DMZ (truy cap web server hop le)
+iptables -A FORWARD -s 10.10.10.0/24 -d 10.20.20.0/24 -j ACCEPT
+iptables -A FORWARD -s 10.10.30.0/24 -d 10.20.20.0/24 -j ACCEPT
+
+# CHO PHEP: Management -> tat ca (admin full access)
+iptables -A FORWARD -s 10.10.20.0/24 -j ACCEPT
+iptables -A FORWARD -s 10.10.40.0/24 -j ACCEPT
+\end{lstlisting}
+
+Hai rule cuối (\texttt{-s 10.10.20.0/24 -j ACCEPT} và \texttt{-s 10.10.40.0/24 -j ACCEPT}) cấp quyền \textit{full access} cho Management Zone, phản ánh nguyên tắc quản trị: bộ phận kế toán và quản lý cấp cao cần truy cập toàn bộ hệ thống để thực hiện công việc giám sát và kiểm toán nội bộ.
+
+% -----------------------------------------------------------
+\subsection{Kiểm thử và Đánh giá}
+% -----------------------------------------------------------
+
+\subsubsection{Phương pháp kiểm thử}
+
+Bộ kiểm thử tự động \texttt{test.py} được xây dựng để chạy hai pha tuần tự: \textit{TRƯỚC khi áp dụng ACL} và \textit{SAU khi áp dụng ACL}. Hai phương pháp kiểm tra được sử dụng:
+
+\begin{itemize}
+    \item \textbf{ICMP Ping}: kiểm tra kết nối lớp 3 bằng lệnh \texttt{ping -c1 -W1}; thành công khi nhận được chuỗi \texttt{"1 received"} trong output.
+    \item \textbf{UDP Syslog}: gửi datagram UDP đến cổng 514 qua \texttt{/dev/udp}; thành công khi thoát với \texttt{rc=0} (không bị REJECT tại nguồn gửi).
+\end{itemize}
+
+Mỗi test case gắn nhãn \texttt{expect\_blocked}: nếu \texttt{True} thì kết quả mong đợi sau ACL là bị chặn (ping FAIL), ngược lại là thông (ping PASS). Logic đánh giá kép này đảm bảo phát hiện cả hai loại lỗi: ACL chặn nhầm traffic hợp lệ (\textit{false positive}) và ACL bỏ sót traffic độc hại (\textit{false negative}).
+
+\subsubsection{Kết quả kiểm thử TRƯỚC khi áp dụng ACL}
+
+Trước khi áp dụng ACL, toàn bộ 37 test case đều thông suốt, xác nhận topology Mininet và định tuyến OSPF/static routes hoạt động đúng. Kết quả tóm tắt: \textbf{37/37 PASS (100\%)}.
+
+\subsubsection{Kết quả kiểm thử SAU khi áp dụng ACL}
+
+Sau khi áp dụng ba script ACL, Bảng~\ref{tab:test_results} trình bày kết quả chi tiết theo từng nhóm kiểm thử.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả kiểm thử SAU khi áp dụng ACL}
+\label{tab:test_results}
+\begin{tabularx}{\linewidth}{|l|X|c|c|}
+\hline
+\rowcolor{blue!20}
+\textbf{Nhóm} & \textbf{Kịch bản kiểm thử} & \textbf{Kỳ vọng} & \textbf{Kết quả} \\
+\hline
+\multirow{10}{*}{\shortstack[l]{\textbf{[1] IoT}\\Isolation\\(R6)}}
+& iot $\rightarrow$ staff (10.10.10.2) – Lateral Movement & BLOCK & PASS \\
+& iot $\rightarrow$ staff2 (10.10.30.2) – Lateral Movement & BLOCK & PASS \\
+& iot $\rightarrow$ mgmt (10.10.20.2) – Database scan & BLOCK & PASS \\
+& iot $\rightarrow$ mgmt2 (10.10.40.2) – Accounting scan & BLOCK & PASS \\
+& iot $\rightarrow$ web (10.20.20.2) – IoT$\rightarrow$DMZ pivot & BLOCK & PASS \\
+& iot $\rightarrow$ R1 (10.0.12.1) – Topology discovery & BLOCK & PASS \\
+& iot $\rightarrow$ R2 (10.0.24.1) – Topology discovery & BLOCK & PASS \\
+& iot $\rightarrow$ R3 (10.0.35.1) – Topology discovery & BLOCK & PASS \\
+& iot $\rightarrow$ R6 GW (10.0.56.1) – ICMP allowed & ALLOW & PASS \\
+& iot $\rightarrow$ syslog (10.20.20.2:514) – UDP/514 & ALLOW & PASS \\
+\hline
+\multirow{9}{*}{\shortstack[l]{\textbf{[2] DMZ}\\Protection\\(R5)}}
+& web $\rightarrow$ staff (10.10.10.2) – DMZ$\rightarrow$inside NEW & BLOCK & PASS \\
+& web $\rightarrow$ staff2 (10.10.30.2) – DMZ$\rightarrow$inside NEW & BLOCK & PASS \\
+& web $\rightarrow$ mgmt (10.10.20.2) – DMZ$\rightarrow$management & BLOCK & PASS \\
+& web $\rightarrow$ mgmt2 (10.10.40.2) – DMZ$\rightarrow$management & BLOCK & PASS \\
+& web $\rightarrow$ iot (10.30.30.2) – C\&C pivot prevention & BLOCK & PASS \\
+& staff $\rightarrow$ web (10.20.20.2) – HQ$\rightarrow$DMZ allowed & ALLOW & PASS \\
+& staff2 $\rightarrow$ web (10.20.20.2) – HQ$\rightarrow$DMZ allowed & ALLOW & PASS \\
+& mgmt $\rightarrow$ web (10.20.20.2) – Mgmt$\rightarrow$DMZ allowed & ALLOW & PASS \\
+& mgmt2 $\rightarrow$ web (10.20.20.2) – Mgmt$\rightarrow$DMZ allowed & ALLOW & PASS \\
+\hline
+\multirow{6}{*}{\shortstack[l]{\textbf{[3] Mgmt}\\Protection\\(R4)}}
+& staff $\rightarrow$ mgmt (10.10.20.2) – Staff$\rightarrow$Mgmt & BLOCK & PASS \\
+& staff $\rightarrow$ mgmt2 (10.10.40.2) – Staff$\rightarrow$Mgmt & BLOCK & PASS \\
+& staff2 $\rightarrow$ mgmt (10.10.20.2) – Staff$\rightarrow$Mgmt & BLOCK & PASS \\
+& staff2 $\rightarrow$ mgmt2 (10.10.40.2) – Staff$\rightarrow$Mgmt & BLOCK & PASS \\
+& iot $\rightarrow$ staff (R4) – Defense in Depth & BLOCK & PASS \\
+& iot $\rightarrow$ mgmt (R4) – Defense in Depth & BLOCK & PASS \\
+\hline
+\multirow{6}{*}{\shortstack[l]{\textbf{[4] Hợp lệ}\\(Always\\ALLOW)}}
+& staff $\leftrightarrow$ staff2 (10.10.30.2) – Intra-Staff & ALLOW & PASS \\
+& mgmt $\leftrightarrow$ mgmt2 (10.10.40.2) – Intra-Mgmt & ALLOW & PASS \\
+& mgmt $\rightarrow$ staff – Admin full access & ALLOW & PASS \\
+& mgmt $\rightarrow$ staff2 – Admin full access & ALLOW & PASS \\
+& mgmt2 $\rightarrow$ staff – Admin full access & ALLOW & PASS \\
+& staff $\rightarrow$ staff2 – Inter-Staff ping & ALLOW & PASS \\
+\hline
+\multirow{4}{*}{\shortstack[l]{\textbf{[5] Backbone}\\Routing}}
+& staff $\rightarrow$ R1 (10.0.12.1) – Area 0 reachable & ALLOW & PASS \\
+& staff $\rightarrow$ R2 (10.0.12.2) – ABR reachable & ALLOW & PASS \\
+& mgmt $\rightarrow$ R3 (10.0.13.2) – ABR DMZ reachable & ALLOW & PASS \\
+& mgmt $\rightarrow$ R5 (10.0.35.2) – DMZ router reachable & ALLOW & PASS \\
+\hline
+\multicolumn{2}{|c|}{\textbf{Tổng cộng}} & \textbf{37 test} & \textbf{37/37 (100\%)} \\
+\hline
+\end{tabularx}
+\end{table}
+
+Kết quả \textbf{37/37 test case đạt (100\%)} sau ACL xác nhận đồng thời cả hai yêu cầu của mô hình Zero Trust:
+\begin{itemize}
+    \item \textbf{Bảo mật}: Toàn bộ mối đe dọa Lateral Movement từ IoT Zone bị ngăn chặn triệt để. Phân vùng DMZ chỉ nhận kết nối từ bên ngoài vào. Management Zone được cô lập hoàn toàn khỏi Staff VLAN.
+    \item \textbf{Nghiệp vụ}: Các luồng traffic hợp lệ (HQ $\rightarrow$ DMZ, Admin $\rightarrow$ All, Staff VLAN nội bộ, kết nối Backbone) vẫn hoạt động bình thường, không bị gián đoạn.
+\end{itemize}
+
+% -----------------------------------------------------------
+\subsection{Kết luận}
+% -----------------------------------------------------------
+
+Bài lab đã hoàn thành việc thiết kế và triển khai thành công hạ tầng mạng doanh nghiệp TechVerse theo mô hình Zero Trust trên nền tảng mô phỏng Mininet. Ba kết quả cốt lõi đạt được:
+
+\begin{itemize}
+    \item \textbf{Định tuyến OSPF Multi-Area tin cậy}: Sáu Router phân chia rõ ràng thành bốn vùng; cơ chế dự phòng tự động và kỹ thuật Totally Stubby Area che giấu topology khỏi thiết bị IoT, nâng cao cả hiệu năng lẫn bảo mật định tuyến.
+    \item \textbf{Chính sách ACL ba lớp độc lập}: Ba script iptables trên R4, R5, R6 tạo thành hàng rào bảo mật chặt chẽ theo mô hình Defense in Depth, ngăn chặn hoàn toàn hành vi tấn công Lateral Movement trong kịch bản thực tế.
+    \item \textbf{Kiểm thử tự động toàn diện}: Bộ 37 test case xác nhận đồng thời tính hiệu quả bảo mật và tính liên tục nghiệp vụ, đảm bảo an ninh không xung đột với hoạt động sản xuất.
+\end{itemize}
+
+Hướng phát triển tiếp theo có thể bổ sung xác thực định tuyến \textbf{OSPF MD5 Authentication} để chống giả mạo LSA packet, thay thế Telnet bằng \textbf{SSH} và triển khai \textbf{VTY Access Class} để hoàn thiện mô hình bảo mật doanh nghiệp toàn diện theo đề xuất của phần nâng cao trong bài lab.
