@@ -18,7 +18,7 @@ topology = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(topology)
 
 def run_benchmark():
-    info("*** Starting topology for Benchmark...\\n")
+    info("*** Starting topology for Benchmark...\n")
     topology.stop_ospf()
     topo = topology.CampusTopo()
     net = Mininet(topo=topo, link=TCLink, controller=None)
@@ -30,15 +30,21 @@ def run_benchmark():
     it_pc = net.get('it_pc')
     outside = net.get('outside')
     
-    info("*** Waiting for OSPF convergence (max 45s)...\\n")
+    info("*** Waiting for OSPF convergence (max 45s)...\n")
     for _ in range(15):
         route_out = core.cmd('ip route')
         if '192.168.20.0/24' in route_out:
-            info('--- OSPF Converged!\\n')
+            info('--- OSPF Converged!\n')
             break
         time.sleep(3)
     else:
-        info('--- OSPF did NOT converge! Proceeding anyway...\\n')
+        info('--- OSPF did NOT converge! Injecting Static Routes as fallback...\n')
+        core.cmd('ip route add 192.168.10.0/24 via 10.0.0.2')
+        core.cmd('ip route add 192.168.20.0/24 via 10.0.0.6')
+        dist1 = net.get('dist1')
+        dist2 = net.get('dist2')
+        dist1.cmd('ip route add 0.0.0.0/0 via 10.0.0.1')
+        dist2.cmd('ip route add 0.0.0.0/0 via 10.0.0.5')
     
     # Add static routes on outside so it can reply to raw IPs when NAT is OFF
     outside.cmd('ip route add 192.168.0.0/16 via 203.0.113.1')
@@ -48,45 +54,45 @@ def run_benchmark():
     core.cmd('./src/acl.sh drop')
     core.cmd('iptables -t nat -F')
     
-    info("\\n--- [BASELINE] Testing WITHOUT NAT & ACL ---\\n")
+    info("\n--- [BASELINE] Testing WITHOUT NAT & ACL ---\n")
     
     # Latency Test
-    info("Measuring Latency...\\n")
+    info("Measuring Latency...\n")
     ping_out_base = it_pc.cmd('ping -c 10 203.0.113.10')
     base_latency = re.search(r'rtt min/avg/max/mdev = [\d\.]+/([\d\.]+)/', ping_out_base)
     base_lat_val = base_latency.group(1) if base_latency else "N/A"
     
     # Throughput Test
-    info("Measuring Throughput...\\n")
+    info("Measuring Throughput...\n")
     outside.cmd('iperf -s -p 5001 &')
     time.sleep(1)
     iperf_out_base = it_pc.cmd('iperf -c 203.0.113.10 -p 5001 -t 5')
     base_tput = re.search(r'([\d\.]+ [KMG]bits/sec)', iperf_out_base)
     base_tput_val = base_tput.group(1) if base_tput else "N/A"
     
-    info(f"Baseline -> Latency: {base_lat_val} ms | Throughput: {base_tput_val}\\n")
+    info(f"Baseline -> Latency: {base_lat_val} ms | Throughput: {base_tput_val}\n")
     
-    info("\\n--- [APPLIED] Testing WITH NAT & ACL ---\\n")
+    info("\n--- [APPLIED] Testing WITH NAT & ACL ---\n")
     
     # Apply NAT and ACL
     topology.setup_nat(net)
     core.cmd('./src/acl.sh apply')
     
     # Latency Test
-    info("Measuring Latency...\\n")
+    info("Measuring Latency...\n")
     ping_out_app = it_pc.cmd('ping -c 10 203.0.113.10')
     app_latency = re.search(r'rtt min/avg/max/mdev = [\d\.]+/([\d\.]+)/', ping_out_app)
     app_lat_val = app_latency.group(1) if app_latency else "N/A"
     
     # Throughput Test
-    info("Measuring Throughput...\\n")
+    info("Measuring Throughput...\n")
     iperf_out_app = it_pc.cmd('iperf -c 203.0.113.10 -p 5001 -t 5')
     app_tput = re.search(r'([\d\.]+ [KMG]bits/sec)', iperf_out_app)
     app_tput_val = app_tput.group(1) if app_tput else "N/A"
     
     outside.cmd('killall -9 iperf')
     
-    info(f"Applied -> Latency: {app_lat_val} ms | Throughput: {app_tput_val}\\n")
+    info(f"Applied -> Latency: {app_lat_val} ms | Throughput: {app_tput_val}\n")
     
     # Write to Log
     result_text = f"""# Performance Overhead Benchmark (NAT & ACL)
@@ -107,7 +113,7 @@ Latency difference reflects the processing time required for the firewall to ins
     with open('result/performance_overhead.txt', 'w') as f:
         f.write(result_text)
         
-    info("\\n*** Benchmark complete. Results saved to result/performance_overhead.txt\\n")
+    info("\n*** Benchmark complete. Results saved to result/performance_overhead.txt\n")
     
     net.stop()
     topology.stop_ospf()
