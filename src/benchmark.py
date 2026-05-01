@@ -52,13 +52,24 @@ def run_benchmark():
     
     # Ensure ACL and NAT are dropped initially
     core.cmd('./src/acl.sh drop')
+    core.cmd('iptables -F')
+    core.cmd('iptables -P FORWARD ACCEPT')
+    dist1.cmd('iptables -F')
+    dist2.cmd('iptables -F')
     core.cmd('iptables -t nat -F')
+    
+    # Disable rp_filter for all interfaces
+    for node in [core, dist1, dist2, outside, it_pc]:
+        node.cmd('sysctl -w net.ipv4.conf.all.rp_filter=0')
+        node.cmd('sysctl -w net.ipv4.conf.default.rp_filter=0')
     
     info("\n--- [BASELINE] Testing WITHOUT NAT & ACL ---\n")
     
     # Latency Test
     info("Measuring Latency...\n")
     ping_out_base = it_pc.cmd('ping -c 10 203.0.113.10')
+    with open('result/debug_ping.log', 'w') as f:
+        f.write("--- BASELINE PING OUT ---\n" + ping_out_base)
     base_latency = re.search(r'rtt min/avg/max/mdev = [\d\.]+/([\d\.]+)/', ping_out_base)
     base_lat_val = base_latency.group(1) if base_latency else "N/A"
     
