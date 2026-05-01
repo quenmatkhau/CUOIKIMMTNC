@@ -135,10 +135,20 @@ def setup_nat(net):
     info('*** Setting up NAT/PAT on Core Router...\\n')
     core = net.get('core')
     
+    # Ensure default policies are ACCEPT and flush
+    for node in [net.get('core'), net.get('dist1'), net.get('dist2')]:
+        node.cmd('iptables -F')
+        node.cmd('iptables -P FORWARD ACCEPT')
+    core.cmd('iptables -t nat -F')
+    
     # PAT (Overload) for Inside (HR, IT) -> Outside
     core.cmd('iptables -t nat -A POSTROUTING -o core-eth4 -s 192.168.10.0/24 -j MASQUERADE')
     core.cmd('iptables -t nat -A POSTROUTING -o core-eth4 -s 192.168.20.0/24 -j MASQUERADE')
     
+    # Assign Virtual Public IPs to core-eth4 so it responds to ARP requests from the Internet
+    core.cmd('ip addr add 203.0.113.100/24 dev core-eth4')
+    core.cmd('ip addr add 203.0.113.200/24 dev core-eth4')
+
     # Static NAT for DMZ Servers
     # Mapping Server1 (172.16.1.10) to Public IP 203.0.113.100
     core.cmd('iptables -t nat -A PREROUTING -i core-eth4 -d 203.0.113.100 -j DNAT --to-destination 172.16.1.10')
