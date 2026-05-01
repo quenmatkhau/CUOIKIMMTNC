@@ -69,6 +69,12 @@ def setup_ospf(net):
         'core': '''
 hostname core
 password zebra
+interface core-eth1
+ ip ospf network point-to-point
+!
+interface core-eth2
+ ip ospf network point-to-point
+!
 router ospf
  ospf router-id 1.1.1.1
  network 10.0.0.0/30 area 0
@@ -79,6 +85,12 @@ router ospf
         'dist1': '''
 hostname dist1
 password zebra
+interface dist1-eth1
+ ip ospf network point-to-point
+!
+interface dist1-eth2
+ ip ospf network point-to-point
+!
 router ospf
  ospf router-id 2.2.2.2
  network 10.0.0.0/30 area 0
@@ -90,6 +102,12 @@ router ospf
         'dist2': '''
 hostname dist2
 password zebra
+interface dist2-eth1
+ ip ospf network point-to-point
+!
+interface dist2-eth2
+ ip ospf network point-to-point
+!
 router ospf
  ospf router-id 3.3.3.3
  network 10.0.0.4/30 area 0
