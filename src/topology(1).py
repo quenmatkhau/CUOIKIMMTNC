@@ -164,6 +164,10 @@ def run():
     setup_ospf(net)
     setup_nat(net)
     
+    for node in [net['core'], net['dist1'], net['dist2'], net['outside'], net['it_pc'], net['hr_pc']]:
+        node.cmd('sysctl -w net.ipv4.conf.all.rp_filter=0')
+        node.cmd('sysctl -w net.ipv4.conf.default.rp_filter=0')
+
     info('*** Waiting for OSPF convergence (max 45s)...\\n')
     import time
     for _ in range(15):
@@ -173,7 +177,14 @@ def run():
             break
         time.sleep(3)
     else:
-        info('--- OSPF did NOT converge! Proceeding anyway...\\n')
+        info('--- OSPF did NOT converge! Injecting Static Routes as fallback...\\n')
+        net['core'].cmd('ip route add 192.168.10.0/24 via 10.0.0.2')
+        net['core'].cmd('ip route add 192.168.20.0/24 via 10.0.0.6')
+        net['dist1'].cmd('ip route add 0.0.0.0/0 via 10.0.0.1')
+        net['dist2'].cmd('ip route add 0.0.0.0/0 via 10.0.0.5')
+        
+    net['outside'].cmd('ip route add 192.168.0.0/16 via 203.0.113.1')
+    net['outside'].cmd('ip route add 172.16.1.0/24 via 203.0.113.1')
     
     info('*** Routing Table on Core Router:\\n')
     info(net['core'].cmd('ip route'))
