@@ -21,7 +21,7 @@ def run_benchmark():
     info("*** Starting topology for Benchmark...\n")
     topology.stop_ospf()
     topo = topology.CampusTopo()
-    net = Mininet(topo=topo, link=TCLink, controller=None)
+    net = Mininet(topo=topo, link=TCLink)
     net.start()
     
     topology.setup_ospf(net)

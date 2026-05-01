@@ -140,7 +140,7 @@ def stop_ospf():
 def run():
     stop_ospf() # Clean up leftovers
     topo = CampusTopo()
-    net = Mininet(topo=topo, link=TCLink, controller=None)
+    net = Mininet(topo=topo, link=TCLink)
     net.start()
     
     setup_ospf(net)
