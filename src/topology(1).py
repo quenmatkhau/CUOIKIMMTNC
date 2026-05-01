@@ -108,11 +108,9 @@ router ospf
         
         # We run them using the default users but make sure config is readable
         os.system(f'chmod 644 {cfg_path}')
-        # chown to frr user if needed, but mininet runs as root. FRR typically drops privileges to frr user.
-        os.system(f'chown frr:frr {cfg_path} 2>/dev/null')
         
-        router.cmd(f'/usr/lib/frr/zebra -f {cfg_path} -d -z /tmp/frr/{node_name}.api -i /tmp/frr/{node_name}_zebra.pid')
-        router.cmd(f'/usr/lib/frr/ospfd -f {cfg_path} -d -z /tmp/frr/{node_name}.api -i /tmp/frr/{node_name}_ospfd.pid')
+        router.cmd(f'/usr/lib/frr/zebra -f {cfg_path} -d -i /tmp/frr/{node_name}_zebra.pid -N {node_name} -u root -g root')
+        router.cmd(f'/usr/lib/frr/ospfd -f {cfg_path} -d -i /tmp/frr/{node_name}_ospfd.pid -N {node_name} -u root -g root')
         info(f'--- Started FRR on {node_name}\\n')
 
 def setup_nat(net):
@@ -148,9 +146,16 @@ def run():
     setup_ospf(net)
     setup_nat(net)
     
-    info('*** Waiting 5s for OSPF convergence...\\n')
+    info('*** Waiting for OSPF convergence (max 45s)...\\n')
     import time
-    time.sleep(5)
+    for _ in range(15):
+        route_out = net['core'].cmd('ip route')
+        if '192.168.20.0/24' in route_out:
+            info('--- OSPF Converged!\\n')
+            break
+        time.sleep(3)
+    else:
+        info('--- OSPF did NOT converge! Proceeding anyway...\\n')
     
     info('*** Routing Table on Core Router:\\n')
     info(net['core'].cmd('ip route'))

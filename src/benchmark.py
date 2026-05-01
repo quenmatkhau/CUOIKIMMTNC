@@ -26,12 +26,19 @@ def run_benchmark():
     
     topology.setup_ospf(net)
     
-    info("*** Waiting 5s for OSPF convergence...\\n")
-    time.sleep(5)
-    
     core = net.get('core')
     it_pc = net.get('it_pc')
     outside = net.get('outside')
+    
+    info("*** Waiting for OSPF convergence (max 45s)...\\n")
+    for _ in range(15):
+        route_out = core.cmd('ip route')
+        if '192.168.20.0/24' in route_out:
+            info('--- OSPF Converged!\\n')
+            break
+        time.sleep(3)
+    else:
+        info('--- OSPF did NOT converge! Proceeding anyway...\\n')
     
     # Add static routes on outside so it can reply to raw IPs when NAT is OFF
     outside.cmd('ip route add 192.168.0.0/16 via 203.0.113.1')
