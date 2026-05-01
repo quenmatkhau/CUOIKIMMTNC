@@ -53,8 +53,6 @@ class CampusTopo(Topo):
         self.addLink(dist1, acc2, intfName1='dist1-eth4', params1={'ip': '192.168.20.2/24'})
 
         self.addLink(core, dmz_sw, intfName1='core-eth3', params1={'ip': '172.16.1.1/24'})
-        
-        # Outside (Internet) Link
         self.addLink(core, outside, intfName1='core-eth4', params1={'ip': '203.0.113.1/24'})
 
         self.addLink(hr_pc, acc1)
