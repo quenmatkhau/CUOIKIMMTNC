@@ -63,6 +63,7 @@ class CampusTopo(Topo):
 def setup_ospf(net):
     info('*** Setting up OSPF...\\n')
     os.system('mkdir -p /tmp/frr')
+    os.system('chown frr:frr /tmp/frr')
     os.system('chmod 777 /tmp/frr')
     
     configs = {
@@ -128,9 +129,9 @@ router ospf
         os.system(f'chmod 644 {cfg_path}')
         
         # Explicitly use -z and --vty_socket in /tmp/frr/ to bypass AppArmor directory issues
-        router.cmd(f'/usr/lib/frr/zebra -f {cfg_path} -d -i /tmp/frr/{node_name}_zebra.pid -z /tmp/frr/{node_name}_zebra.api --vty_socket /tmp/frr/ --log file:/tmp/frr/{node_name}_zebra.log -u root -g root')
-        router.cmd(f'/usr/lib/frr/ospfd -f {cfg_path} -d -i /tmp/frr/{node_name}_ospfd.pid -z /tmp/frr/{node_name}_zebra.api --vty_socket /tmp/frr/ --log file:/tmp/frr/{node_name}_ospfd.log -u root -g root')
-        info(f'--- Started FRR on {node_name}\\n')
+        z_out = router.cmd(f'/usr/lib/frr/zebra -f {cfg_path} -d -i /tmp/frr/{node_name}_zebra.pid -z /tmp/frr/{node_name}_zebra.api --vty_socket /tmp/frr/ --log file:/tmp/frr/{node_name}_zebra.log -u frr -g frr')
+        o_out = router.cmd(f'/usr/lib/frr/ospfd -f {cfg_path} -d -i /tmp/frr/{node_name}_ospfd.pid -z /tmp/frr/{node_name}_zebra.api --vty_socket /tmp/frr/ --log file:/tmp/frr/{node_name}_ospfd.log -u frr -g frr')
+        info(f'--- Started FRR on {node_name} | Z_OUT: {z_out.strip()} | O_OUT: {o_out.strip()}\\n')
 
 def setup_nat(net):
     info('*** Setting up NAT/PAT on Core Router...\\n')
