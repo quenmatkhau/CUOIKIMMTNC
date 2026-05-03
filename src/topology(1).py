@@ -127,8 +127,9 @@ router ospf
         # We run them using the default users but make sure config is readable
         os.system(f'chmod 644 {cfg_path}')
         
-        router.cmd(f'/usr/lib/frr/zebra -f {cfg_path} -d -i /tmp/frr/{node_name}_zebra.pid -N {node_name} -u root -g root')
-        router.cmd(f'/usr/lib/frr/ospfd -f {cfg_path} -d -i /tmp/frr/{node_name}_ospfd.pid -N {node_name} -u root -g root')
+        # Explicitly use -z and --vty_socket in /tmp/frr/ to bypass AppArmor directory issues
+        router.cmd(f'/usr/lib/frr/zebra -f {cfg_path} -d -i /tmp/frr/{node_name}_zebra.pid -z /tmp/frr/{node_name}_zebra.api --vty_socket /tmp/frr/ -u root -g root')
+        router.cmd(f'/usr/lib/frr/ospfd -f {cfg_path} -d -i /tmp/frr/{node_name}_ospfd.pid -z /tmp/frr/{node_name}_zebra.api --vty_socket /tmp/frr/ -u root -g root')
         info(f'--- Started FRR on {node_name}\\n')
 
 def setup_nat(net):
@@ -187,11 +188,7 @@ def run():
             break
         time.sleep(3)
     else:
-        info('--- OSPF did NOT converge! Injecting Static Routes as fallback...\\n')
-        net['core'].cmd('ip route add 192.168.10.0/24 via 10.0.0.2')
-        net['core'].cmd('ip route add 192.168.20.0/24 via 10.0.0.6')
-        net['dist1'].cmd('ip route add 0.0.0.0/0 via 10.0.0.1')
-        net['dist2'].cmd('ip route add 0.0.0.0/0 via 10.0.0.5')
+        info('--- OSPF did NOT converge! Proceeding anyway...\\n')
         
     net['outside'].cmd('ip route add 192.168.0.0/16 via 203.0.113.1')
     net['outside'].cmd('ip route add 172.16.1.0/24 via 203.0.113.1')

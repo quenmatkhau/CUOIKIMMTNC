@@ -38,13 +38,7 @@ def run_benchmark():
             break
         time.sleep(3)
     else:
-        info('--- OSPF did NOT converge! Injecting Static Routes as fallback...\n')
-        core.cmd('ip route add 192.168.10.0/24 via 10.0.0.2')
-        core.cmd('ip route add 192.168.20.0/24 via 10.0.0.6')
-        dist1 = net.get('dist1')
-        dist2 = net.get('dist2')
-        dist1.cmd('ip route add 0.0.0.0/0 via 10.0.0.1')
-        dist2.cmd('ip route add 0.0.0.0/0 via 10.0.0.5')
+        info('--- OSPF did NOT converge! Proceeding anyway...\n')
     
     # Add static routes on outside so it can reply to raw IPs when NAT is OFF
     outside.cmd('ip route add 192.168.0.0/16 via 203.0.113.1')

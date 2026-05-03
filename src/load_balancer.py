@@ -48,10 +48,17 @@ def switch_to_server(target_ip):
     ]
     subprocess.run(cmd)
 
+import csv
+
 def main():
     setup_accounting()
     print(f"[*] Starting Load Balancer Monitor for {PUBLIC_IP}...")
     print(f"[*] Threshold: {THRESHOLD_MBPS} Mbps | Anti-flapping: {ANTI_FLAPPING_DELAY}s")
+    
+    # Setup CSV Logging
+    csv_file = open('result/lb_traffic.csv', 'w', newline='')
+    csv_writer = csv.writer(csv_file)
+    csv_writer.writerow(['timestamp', 'server1_mbps', 'server2_mbps', 'total_mbps', 'active_server', 'event'])
     
     last_bytes_s1 = get_server_load(SERVER1_IP)
     last_bytes_s2 = get_server_load(SERVER2_IP)
@@ -79,10 +86,13 @@ def main():
         print(f"[+] Load | S1: {mbps_s1:.2f} Mbps | S2: {mbps_s2:.2f} Mbps | Total: {total_mbps:.2f} Mbps")
 
         current_time = time.time()
+        event_str = "NORMAL"
         
         # Anti-flapping check
         if current_time - last_switch_time < ANTI_FLAPPING_DELAY:
             print(f"    - Cooling down (Anti-flapping active)...")
+            csv_writer.writerow([int(current_time), round(mbps_s1, 2), round(mbps_s2, 2), round(total_mbps, 2), current_active, "COOLDOWN"])
+            csv_file.flush()
             continue
             
         # Decision Logic
@@ -92,6 +102,7 @@ def main():
             switch_to_server(SERVER2_IP)
             current_active = 2
             last_switch_time = current_time
+            event_str = "SWITCH_TO_S2"
             
         elif current_active == 2 and total_mbps < (THRESHOLD_MBPS * 0.5): # 50% Hysteresis
             print(f"    !!! TOTAL LOAD NORMALIZED ({total_mbps:.2f} < {THRESHOLD_MBPS * 0.5} Mbps) !!!")
@@ -99,6 +110,10 @@ def main():
             switch_to_server(SERVER1_IP)
             current_active = 1
             last_switch_time = current_time
+            event_str = "SWITCH_TO_S1"
+
+        csv_writer.writerow([int(current_time), round(mbps_s1, 2), round(mbps_s2, 2), round(total_mbps, 2), current_active, event_str])
+        csv_file.flush()
 
 if __name__ == '__main__':
     main()
