@@ -128,8 +128,8 @@ router ospf
         os.system(f'chmod 644 {cfg_path}')
         
         # Explicitly use -z and --vty_socket in /tmp/frr/ to bypass AppArmor directory issues
-        router.cmd(f'/usr/lib/frr/zebra -f {cfg_path} -d -i /tmp/frr/{node_name}_zebra.pid -z /tmp/frr/{node_name}_zebra.api --vty_socket /tmp/frr/ -u root -g root')
-        router.cmd(f'/usr/lib/frr/ospfd -f {cfg_path} -d -i /tmp/frr/{node_name}_ospfd.pid -z /tmp/frr/{node_name}_zebra.api --vty_socket /tmp/frr/ -u root -g root')
+        router.cmd(f'/usr/lib/frr/zebra -f {cfg_path} -d -i /tmp/frr/{node_name}_zebra.pid -z /tmp/frr/{node_name}_zebra.api --vty_socket /tmp/frr/ --log file:/tmp/frr/{node_name}_zebra.log -u root -g root')
+        router.cmd(f'/usr/lib/frr/ospfd -f {cfg_path} -d -i /tmp/frr/{node_name}_ospfd.pid -z /tmp/frr/{node_name}_zebra.api --vty_socket /tmp/frr/ --log file:/tmp/frr/{node_name}_ospfd.log -u root -g root')
         info(f'--- Started FRR on {node_name}\\n')
 
 def setup_nat(net):
@@ -189,6 +189,10 @@ def run():
         time.sleep(3)
     else:
         info('--- OSPF did NOT converge! Proceeding anyway...\\n')
+        info('*** Dumping FRR Logs for Debugging: ***\\n')
+        os.system('cat /tmp/frr/*_zebra.log')
+        os.system('cat /tmp/frr/*_ospfd.log')
+        info('***************************************\\n')
         
     net['outside'].cmd('ip route add 192.168.0.0/16 via 203.0.113.1')
     net['outside'].cmd('ip route add 172.16.1.0/24 via 203.0.113.1')
