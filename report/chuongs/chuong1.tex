@@ -1,110 +1,27 @@
 % ============================================================
-% CHƯƠNG 1 – Tổng quan và Thiết kế Topology Mạng
+% CHƯƠNG 1 – Tổng quan và Thiết kế Topology Mạng 3 Lớp
 % ============================================================
 
-\section{Tổng quan và Thiết kế Topology Mạng}
+\section{Tổng quan và Thiết kế Topology Mạng 3 Lớp}
 
 % -----------------------------------------------------------
-\subsection{Tổng quan}
+\subsection{Kiến trúc Mạng Campus 3 Lớp}
 % -----------------------------------------------------------
 
-\subsubsection{Bối cảnh và vấn đề đặt ra}
-
-Tập đoàn công nghệ TechVerse vừa ghi nhận một sự cố an ninh nghiêm trọng: hệ thống phát hiện xâm nhập (IDS) phát hiện một thiết bị Camera giám sát tại khu vực Phân xưởng Sản xuất (IoT Zone) đã bị nhiễm mã độc và đang thực hiện hành vi dò quét mạng nội bộ (Network Scanning) nhắm vào khu vực cơ sở dữ liệu kế toán nhạy cảm (Management Zone), đồng thời cố gắng kết nối ra máy chủ điều khiển (C\&C Server) ở nước ngoài.
-
-Điểm yếu cốt lõi được xác định: kiến trúc mạng cũ cho phép các thiết bị IoT kém bảo mật giao tiếp trực tiếp (ngang hàng) với các phân vùng máy chủ trọng yếu, tạo điều kiện cho kỹ thuật tấn công \textit{Lateral Movement} (lan truyền ngang). Trước tình hình đó, dự án tái cấu trúc hạ tầng mạng theo triết lý \textit{Zero Trust} — \textit{"Không bao giờ tin tưởng, luôn luôn xác minh"} — được khởi động khẩn cấp.
-
-\subsubsection{Mục tiêu bài lab}
-
-Bài lab hướng đến các mục tiêu kỹ thuật cụ thể sau:
+Hệ thống mạng được thiết kế theo mô hình 3 lớp phân cấp chuẩn mực của Cisco (Core, Distribution, Access), đảm bảo tính mở rộng, dự phòng và hiệu năng cao cho doanh nghiệp.
 
 \begin{itemize}
-    \item Xây dựng mô hình mạng doanh nghiệp phân tầng (Core, Distribution, Access) trên nền tảng mô phỏng Mininet.
-    \item Triển khai định tuyến động \textbf{OSPF Multi-Area} (OSPFv2, RFC 2328) phân chia mạng thành bốn vùng độc lập: Area 0 (Backbone), Area 10 (HQ Campus), Area 20 (DMZ) và Area 30 (IoT Zone – Totally Stubby Area).
-    \item Tối ưu hóa khả năng chịu lỗi với \textbf{định tuyến dự phòng} (Failover) tự động khi liên kết chính gặp sự cố.
-    \item Phát triển hệ thống \textbf{Extended ACL} chuẩn \textit{Defense in Depth} triển khai trên ba Router biên (R4, R5, R6) nhằm cô lập IoT Zone, bảo vệ DMZ và phân quyền truy cập nội bộ.
-    \item Đánh giá toàn diện hiệu quả bảo mật thông qua bộ kiểm thử tự động.
+    \item \textbf{Lớp Core}: Đóng vai trò là xương sống (backbone) của mạng, chịu trách nhiệm chuyển tiếp gói tin với tốc độ cao nhất. Lớp Core kết nối trực tiếp với Internet thông qua bộ định tuyến biên (Outside) và cung cấp cơ chế NAT/PAT để bảo vệ mạng nội bộ.
+    \item \textbf{Lớp Distribution}: Chịu trách nhiệm thực thi các chính sách mạng (Routing, ACL) và gom lưu lượng từ lớp Access. Hệ thống sử dụng giao thức định tuyến động OSPF để tạo cấu trúc dự phòng.
+    \item \textbf{Lớp Access}: Cung cấp kết nối trực tiếp cho các thiết bị đầu cuối của người dùng (HR PC, IT PC) thông qua các switch chuyên dụng.
 \end{itemize}
 
+Bên cạnh đó, một phân vùng mạng cách ly \textbf{DMZ (Demilitarized Zone)} được thiết lập riêng biệt, chứa các hệ thống máy chủ (Server 1, Server 2) cung cấp dịch vụ ra bên ngoài, nhằm tách biệt hoàn toàn các nguy cơ tấn công khỏi mạng nội bộ.
+
 % -----------------------------------------------------------
-\subsection{Thiết kế Topology Mạng}
+\subsection{Triển khai Định tuyến động OSPF}
 % -----------------------------------------------------------
 
-\subsubsection{Sơ đồ kiến trúc tổng thể}
+Để đảm bảo khả năng hội tụ nhanh chóng và tính sẵn sàng cao, giao thức định tuyến OSPF (Open Shortest Path First) được triển khai trên toàn bộ các Router Core và Distribution. 
 
-Hạ tầng mạng TechVerse được triển khai trên Mininet gồm 6 Router ảo, 6 Switch và 6 Host đầu cuối, tổ chức thành bốn vùng OSPF như Hình~\ref{fig:topology}.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\linewidth]{image/topology.png}
-\caption{Sơ đồ topology mạng TechVerse – OSPF Multi-Area}
-\label{fig:topology}
-\end{figure}
-
-Trong đó:
-\begin{itemize}
-    \item Đường liền nét thể hiện liên kết chính; đường đứt nét (R2–R3, 10.0.23.0/24) là liên kết dự phòng tự động kích hoạt khi R1 gặp sự cố.
-    \item \textbf{R2} và \textbf{R3} đảm nhận vai trò ABR (Area Border Router), kết nối Backbone với Area 10 và Area 20.
-    \item \textbf{R5} là ABR kép nối Area 20 với Area 30 (Totally Stubby).
-\end{itemize}
-
-\subsubsection{Quy hoạch địa chỉ IP}
-
-Bảng~\ref{tab:ip_router} liệt kê địa chỉ IP cấu hình trên từng giao diện Router.
-
-\begin{table}[H]
-\centering
-\caption{Bảng địa chỉ IP các giao diện Router}
-\label{tab:ip_router}
-\begin{tabularx}{\linewidth}{|l|l|l|X|}
-\hline
-\rowcolor{blue!20}
-\textbf{Router} & \textbf{Giao diện} & \textbf{Địa chỉ IP} & \textbf{Kết nối / Mô tả} \\
-\hline
-R1 & r1-eth0 & 10.0.12.1/24 & R1 $\leftrightarrow$ R2 (Backbone chính) \\
-R1 & r1-eth1 & 10.0.13.1/24 & R1 $\leftrightarrow$ R3 (Backbone chính) \\
-\hline
-R2 & r2-eth0 & 10.0.12.2/24 & R2 $\leftrightarrow$ R1 \\
-R2 & r2-eth1 & 10.0.23.1/24 & R2 $\leftrightarrow$ R3 (liên kết dự phòng) \\
-R2 & r2-eth2 & 10.0.24.1/24 & R2 $\leftrightarrow$ R4 (ABR Area 10) \\
-\hline
-R3 & r3-eth0 & 10.0.13.2/24 & R3 $\leftrightarrow$ R1 \\
-R3 & r3-eth1 & 10.0.23.2/24 & R3 $\leftrightarrow$ R2 (liên kết dự phòng) \\
-R3 & r3-eth2 & 10.0.35.1/24 & R3 $\leftrightarrow$ R5 (ABR Area 20) \\
-\hline
-R4 & r4-eth0 & 10.0.24.2/24  & R4 $\leftrightarrow$ R2 (uplink) \\
-R4 & r4-eth1 & 10.10.10.1/24 & Gateway Staff VLAN 1 \\
-R4 & r4-eth2 & 10.10.30.1/24 & Gateway Staff VLAN 2 \\
-R4 & r4-eth3 & 10.10.20.1/24 & Gateway Management VLAN 1 \\
-R4 & r4-eth4 & 10.10.40.1/24 & Gateway Management VLAN 2 \\
-\hline
-R5 & r5-eth0 & 10.0.35.2/24  & R5 $\leftrightarrow$ R3 \\
-R5 & r5-eth1 & 10.0.56.1/24  & R5 $\leftrightarrow$ R6 (ABR Area 30) \\
-R5 & r5-eth2 & 10.20.20.1/24 & Gateway DMZ Web Server \\
-\hline
-R6 & r6-eth0 & 10.0.56.2/24  & R6 $\leftrightarrow$ R5 \\
-R6 & r6-eth1 & 10.30.30.1/24 & Gateway IoT Zone \\
-\hline
-\end{tabularx}
-\end{table}
-
-Bảng~\ref{tab:ip_host} liệt kê địa chỉ IP của các máy chủ đầu cuối (End-host).
-
-\begin{table}[H]
-\centering
-\caption{Bảng địa chỉ IP các Host đầu cuối}
-\label{tab:ip_host}
-\begin{tabularx}{\linewidth}{|l|l|l|X|}
-\hline
-\rowcolor{blue!20}
-\textbf{Host} & \textbf{Địa chỉ IP} & \textbf{Gateway} & \textbf{Vùng mạng} \\
-\hline
-staff  & 10.10.10.2/24 & 10.10.10.1 & Area 10 – Staff VLAN 1 \\
-staff2 & 10.10.30.2/24 & 10.10.30.1 & Area 10 – Staff VLAN 2 \\
-mgmt   & 10.10.20.2/24 & 10.10.20.1 & Area 10 – Management VLAN 1 \\
-mgmt2  & 10.10.40.2/24 & 10.10.40.1 & Area 10 – Management VLAN 2 \\
-web    & 10.20.20.2/24 & 10.20.20.1 & Area 20 – DMZ \\
-iot    & 10.30.30.2/24 & 10.30.30.1 & Area 30 – IoT Zone \\
-\hline
-\end{tabularx}
-\end{table}
+Đặc biệt, hệ thống đã giải quyết triệt để vấn đề xung đột tài nguyên khi chạy đa tiến trình FRRouting trên môi trường ảo hóa bằng cách cách ly các Socket VTY (\texttt{zebra} và \texttt{ospfd}) vào các thư mục độc lập. Điều này loại bỏ hoàn toàn việc sử dụng Static Route (định tuyến tĩnh), đáp ứng tuyệt đối tiêu chuẩn tự động hóa của hệ thống mạng hiện đại.

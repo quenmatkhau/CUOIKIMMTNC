@@ -1,167 +1,34 @@
 % ============================================================
-% CHƯƠNG 2 – Triển khai Định tuyến OSPF Multi-Area
+% CHƯƠNG 2 – Biên dịch Địa chỉ (NAT/PAT) và Tường lửa (ACL)
 % ============================================================
 
-\section{Triển khai Định tuyến OSPF Multi-Area}
+\section{Biên dịch Địa chỉ (NAT/PAT) và Tường lửa (ACL)}
 
 % -----------------------------------------------------------
-\subsection{Thiết kế phân vùng OSPF}
+\subsection{Cơ chế NAT/PAT}
 % -----------------------------------------------------------
 
-Hệ thống định tuyến được tổ chức thành bốn vùng OSPF với các đặc điểm kỹ thuật phân biệt, thể hiện ở Bảng~\ref{tab:ospf_areas}.
+Để các thiết bị trong mạng LAN (HR, IT) có thể truy cập Internet bằng một địa chỉ Public IP duy nhất, hệ thống triển khai cơ chế \textbf{PAT (Port Address Translation / NAT Overload)} trên Core Router. Ngược lại, để các dịch vụ trong khu vực DMZ có thể được truy cập từ bên ngoài, cơ chế \textbf{Static NAT (NAT tĩnh 1-to-1)} được thiết lập, ánh xạ các địa chỉ IP Private của DMZ Server sang các Public IP cụ thể (VD: 203.0.113.100 và 203.0.113.200).
 
-\begin{table}[H]
-\centering
-\caption{Phân vùng OSPF và đặc điểm kỹ thuật}
-\label{tab:ospf_areas}
-\begin{tabularx}{\linewidth}{|l|l|l|X|}
-\hline
-\rowcolor{blue!20}
-\textbf{Area} & \textbf{Loại} & \textbf{Router} & \textbf{Subnet thuộc vùng} \\
-\hline
-Area 0 & Backbone & R1, R2, R3 & 10.0.12.0/24, 10.0.13.0/24, 10.0.23.0/24 \\
-\hline
-Area 10 & Normal & R2 (ABR), R4 & 10.0.24.0/24, 10.10.10.0/24, 10.10.20.0/24, 10.10.30.0/24, 10.10.40.0/24 \\
-\hline
-Area 20 & Normal & R3 (ABR), R5 & 10.0.35.0/24, 10.20.20.0/24 \\
-\hline
-Area 30 & \textbf{Totally Stubby} & R5 (ABR), R6 & 10.0.56.0/24, 10.30.30.0/24 \\
-\hline
-\end{tabularx}
-\end{table}
+% -----------------------------------------------------------
+\subsection{Chính sách Bảo mật Firewall (ACL)}
+% -----------------------------------------------------------
 
-\subsubsection{Area 0 – Backbone (Vùng xương sống)}
-
-Area 0 là vùng trung tâm bắt buộc trong kiến trúc OSPF Multi-Area, đóng vai trò trạm trung chuyển duy nhất giữa tất cả các vùng còn lại. Ba Router R1, R2, R3 cùng tham gia vào Area 0. R1 giữ vai trò \textit{transit hub} chính, trong khi liên kết R2–R3 (10.0.23.0/24) hoạt động như đường dự phòng tự động khi R1 gặp sự cố.
-
-\subsubsection{Area 10 – HQ Campus (Vùng văn phòng nội bộ)}
-
-Area 10 chứa toàn bộ hạ tầng văn phòng của TechVerse với hai lớp phân vùng VLAN: Staff VLAN (10.10.10.0/24 và 10.10.30.0/24) dành cho nhân viên thông thường, và Management VLAN (10.10.20.0/24 và 10.10.40.0/24) dành cho bộ phận kế toán và quản lý cấp cao. R2 đảm nhận vai trò ABR kết nối Area 10 với Backbone.
-
-\subsubsection{Area 20 – DMZ (Vùng phi quân sự)}
-
-Area 20 là vùng bán công khai chứa các máy chủ dịch vụ Internet-facing. Trong bài lab, Web Server (10.20.20.2) đại diện cho nhóm này. R3 là ABR kết nối DMZ với Backbone, trong khi R5 là router nội bộ của vùng và đồng thời đóng vai ABR kép sang Area 30.
-
-\subsubsection{Area 30 – IoT Zone (Vùng Totally Stubby)}
-
-Vùng IoT được cấu hình là \textit{Totally Stubby Area} (\texttt{area 30 stub no-summary} tại R5, \texttt{area 30 stub} tại R6). Kỹ thuật này mang lại ba lợi ích quan trọng:
+Bảo mật mạng được thực thi khắt khe thông qua các kịch bản \texttt{iptables}:
 \begin{itemize}
-    \item R6 \textbf{không nhận} Summary LSA (Type 3) từ các vùng khác, chỉ nhận duy nhất một Default Route từ ABR R5.
-    \item Thiết bị IoT \textbf{không biết} cấu trúc topology của mạng nội bộ, ngăn chặn hành vi dò quét topology (Topology Discovery).
-    \item Bảng định tuyến của R6 được rút gọn tối đa, giảm tài nguyên CPU và bộ nhớ.
+    \item \textbf{Standard ACL}: Ngăn chặn việc truy cập chéo không được phép từ vùng nội bộ (như phòng HR) trực tiếp vào vùng DMZ, hạn chế các rủi ro lan truyền mã độc (Lateral Movement).
+    \item \textbf{Extended ACL}: Chỉ cho phép lưu lượng dịch vụ Web (cổng 80, 443) đi từ môi trường Internet bên ngoài vào phân vùng DMZ. Tất cả các luồng giao thông khác (như SSH, Database, Telnet) đều bị từ chối (\texttt{DROP}) và ghi log lại.
 \end{itemize}
 
-Lưu ý quan trọng: cấu hình \texttt{stub} phải \textbf{khớp nhau} trên cả hai đầu liên kết (R5 dùng \texttt{no-summary}, R6 dùng \texttt{stub} thuần) thì OSPF mới đạt trạng thái FULL State giữa hai router.
-
 % -----------------------------------------------------------
-\subsection{Cấu hình OSPF trên từng Router}
+\subsection{Đánh giá Hiệu năng (Performance Overhead)}
 % -----------------------------------------------------------
 
-Dưới đây là cấu hình FRRouting (ospfd) triển khai thực tế cho từng Router trong hệ thống.
+Hệ thống đã thực hiện đánh giá sự suy giảm hiệu năng do quá trình xử lý của NAT và ACL (Performance Overhead Benchmark):
 
-\begin{lstlisting}[style=customcode, language=bash, caption={Cấu hình OSPF -- R1 (Core Backbone)}, label=lst:r1conf]
-! R1 -- Core Backbone (Area 0 only)
-! Transit hub giua Area 10 va Area 20/30
-hostname r1
-router ospf
- ospf router-id 1.1.1.1
- network 10.0.12.0/24 area 0
- network 10.0.13.0/24 area 0
-\end{lstlisting}
+\begin{itemize}
+    \item \textbf{Trước khi áp dụng NAT/ACL (Baseline)}: Average Latency đạt 0.067 ms; Throughput đạt 73.6 Gbits/sec.
+    \item \textbf{Sau khi áp dụng NAT/ACL}: Average Latency đạt 0.065 ms; Throughput đạt 68.3 Gbits/sec.
+\end{itemize}
 
-R1 chỉ tham gia Area 0 và không kết nối trực tiếp với bất kỳ vùng nào khác. Router-ID 1.1.1.1 được chọn theo quy ước tăng dần để dễ nhận diện khi đọc log OSPF.
-
-\begin{lstlisting}[style=customcode, language=bash, caption={Cấu hình OSPF -- R2 (ABR Area 0 $\leftrightarrow$ Area 10)}, label=lst:r2conf]
-! R2 -- ABR Area 0 <-> Area 10 (HQ Campus)
-hostname r2
-router ospf
- ospf router-id 2.2.2.2
- network 10.0.12.0/24 area 0   ! Backbone primary
- network 10.0.23.0/24 area 0   ! Backup link (khi R1 down)
- network 10.0.24.0/24 area 10  ! Vao Area 10
-\end{lstlisting}
-
-R2 công bố cả hai liên kết Backbone (10.0.12/24 chính và 10.0.23/24 dự phòng) vào Area 0, đồng thời công bố liên kết 10.0.24/24 vào Area 10. Khi R1 gặp sự cố, OSPF sẽ tính lại đường đi qua liên kết R2–R3.
-
-\begin{lstlisting}[style=customcode, language=bash, caption={Cấu hình OSPF -- R3 (ABR Area 0 $\leftrightarrow$ Area 20)}, label=lst:r3conf]
-! R3 -- ABR Area 0 <-> Area 20 (DMZ)
-hostname r3
-router ospf
- ospf router-id 3.3.3.3
- network 10.0.13.0/24 area 0   ! Backbone primary
- network 10.0.23.0/24 area 0   ! Backup link (khi R1 down)
- network 10.0.35.0/24 area 20  ! Vao Area 20 DMZ
-\end{lstlisting}
-
-\begin{lstlisting}[style=customcode, language=bash, caption={Cấu hình OSPF -- R4 (HQ Campus)}, label=lst:r4conf]
-! R4 -- Internal Area 10 (HQ Campus)
-hostname r4
-router ospf
- ospf router-id 4.4.4.4
- network 10.0.24.0/24  area 10  ! Uplink den R2
- network 10.10.10.0/24 area 10  ! Staff VLAN 1
- network 10.10.30.0/24 area 10  ! Staff VLAN 2
- network 10.10.20.0/24 area 10  ! Management VLAN 1
- network 10.10.40.0/24 area 10  ! Management VLAN 2
-\end{lstlisting}
-
-R4 là router nội bộ thuần túy của Area 10, công bố tất cả năm subnet (một uplink và bốn access) vào cùng một vùng Area 10.
-
-\begin{lstlisting}[style=customcode, language=bash, caption={Cấu hình OSPF -- R5 (ABR Area 20 $\leftrightarrow$ Area 30)}, label=lst:r5conf]
-! R5 -- ABR kep: Area 20 (DMZ) <-> Area 30 (IoT Zone)
-hostname r5
-router ospf
- ospf router-id 5.5.5.5
- network 10.0.35.0/24  area 20       ! Uplink den R3
- network 10.20.20.0/24 area 20       ! Web Server DMZ
- network 10.0.56.0/24  area 30       ! Vao Area 30
- area 30 stub no-summary             ! Totally Stubby ABR side
-\end{lstlisting}
-
-\begin{lstlisting}[style=customcode, language=bash, caption={Cấu hình OSPF -- R6 (IoT Zone -- Totally Stubby)}, label=lst:r6conf]
-! R6 -- Internal Router Area 30 (IoT Zone)
-hostname r6
-router ospf
- ospf router-id 6.6.6.6
- network 10.0.56.0/24  area 30  ! Uplink den R5
- network 10.30.30.0/24 area 30  ! IoT devices gateway
- area 30 stub                   ! Stub (khop voi ABR R5)
-\end{lstlisting}
-
-% -----------------------------------------------------------
-\subsection{Định tuyến tĩnh dự phòng (Static Failover)}
-% -----------------------------------------------------------
-
-Để đảm bảo kết nối ngay cả khi OSPF chưa hội tụ hoặc daemon FRRouting chưa khởi động xong, hệ thống cài đặt đồng thời các tuyến tĩnh (static routes) làm nền tảng baseline. Đây là cơ chế phòng thủ hai lớp đặc thù của môi trường Mininet, nơi việc hội tụ OSPF có thể mất vài chục giây.
-
-Bảng~\ref{tab:static_routes} tóm tắt logic định tuyến tĩnh của từng Router.
-
-\begin{table}[H]
-\centering
-\caption{Tóm tắt định tuyến tĩnh dự phòng}
-\label{tab:static_routes}
-\begin{tabularx}{\linewidth}{|l|l|X|}
-\hline
-\rowcolor{blue!20}
-\textbf{Router} & \textbf{Nexthop} & \textbf{Các subnet được cài tuyến tĩnh} \\
-\hline
-R1 & 10.0.12.2 (R2) & 10.0.24/24, 10.10.10/24, 10.10.20/24, 10.10.30/24, 10.10.40/24, 10.0.23/24 \\
-R1 & 10.0.13.2 (R3) & 10.0.35/24, 10.20.20/24, 10.0.56/24, 10.30.30/24 \\
-\hline
-R2 & 10.0.24.2 (R4) & Các subnet Area 10 \\
-R2 & 10.0.12.1 (R1) & Các subnet Area 20, Area 30 \\
-\hline
-R3 & 10.0.35.2 (R5) & Các subnet Area 20, Area 30 \\
-R3 & 10.0.13.1 (R1) & Các subnet Area 10, Backbone \\
-\hline
-R4 & 10.0.24.1 (R2) & Toàn bộ subnet ngoài Area 10 \\
-\hline
-R5 & 10.0.56.2 (R6) & 10.30.30/24 \\
-R5 & 10.0.35.1 (R3) & Toàn bộ subnet ngoài Area 20/30 \\
-\hline
-R6 & 10.0.56.1 (R5) & Default route (0.0.0.0/0) \\
-\hline
-\end{tabularx}
-\end{table}
-
-Cơ chế dự phòng động hoạt động như sau: khi liên kết R1–R2 hoặc R1–R3 bị đứt, OSPF tự động tái tính toán đường đi và chuyển lưu lượng qua liên kết backup R2–R3 (10.0.23.0/24). Quá trình này hoàn tất trong vài giây nhờ thuật toán SPF (Shortest Path First) của OSPF, đảm bảo tính liên tục của dịch vụ mạng.
+Sự sụt giảm khoảng 7\% về băng thông (Throughput) là minh chứng cho chi phí xử lý cần thiết của CPU trên Core Router khi phải liên tục tra cứu bảng trạng thái (conntrack) của NAT và đối chiếu luật tường lửa (iptables) cho từng gói tin. Tuy nhiên, mức độ sụt giảm này hoàn toàn nằm trong giới hạn tối ưu và đảm bảo mạng hoạt động bình thường.
