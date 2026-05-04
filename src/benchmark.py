@@ -51,6 +51,10 @@ def run_benchmark():
     outside.cmd('ip route add 192.168.0.0/16 via 203.0.113.1')
     outside.cmd('ip route add 172.16.1.0/24 via 203.0.113.1')
     
+    # Add static route to outside subnet on dist1 and dist2 so IT_PC can ping outside
+    dist1.cmd('ip route add 203.0.113.0/24 via 10.0.0.1')
+    dist2.cmd('ip route add 203.0.113.0/24 via 10.0.0.5')
+    
     # Ensure ACL and NAT are dropped initially
     core.cmd('./src/acl.sh drop')
     core.cmd('iptables -F')

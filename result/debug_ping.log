@@ -1,16 +1,10 @@
 --- BASELINE PING OUT ---
 PING 203.0.113.10 (203.0.113.10) 56(84) bytes of data.
-64 bytes from 203.0.113.10: icmp_seq=1 ttl=62 time=0.283 ms
-64 bytes from 203.0.113.10: icmp_seq=2 ttl=62 time=0.038 ms
-64 bytes from 203.0.113.10: icmp_seq=3 ttl=62 time=0.040 ms
-64 bytes from 203.0.113.10: icmp_seq=4 ttl=62 time=0.039 ms
-64 bytes from 203.0.113.10: icmp_seq=5 ttl=62 time=0.049 ms
-64 bytes from 203.0.113.10: icmp_seq=6 ttl=62 time=0.050 ms
-64 bytes from 203.0.113.10: icmp_seq=7 ttl=62 time=0.043 ms
-64 bytes from 203.0.113.10: icmp_seq=8 ttl=62 time=0.037 ms
-64 bytes from 203.0.113.10: icmp_seq=9 ttl=62 time=0.055 ms
-64 bytes from 203.0.113.10: icmp_seq=10 ttl=62 time=0.039 ms
+From 192.168.20.1 icmp_seq=1 Destination Net Unreachable
+From 192.168.20.1 icmp_seq=2 Destination Net Unreachable
+From 192.168.20.1 icmp_seq=3 Destination Net Unreachable
+From 192.168.20.1 icmp_seq=4 Destination Net Unreachable
 
 --- 203.0.113.10 ping statistics ---
-10 packets transmitted, 10 received, 0% packet loss, time 9243ms
-rtt min/avg/max/mdev = 0.037/0.067/0.283/0.072 ms
+10 packets transmitted, 0 received, +4 errors, 100% packet loss, time 9241ms
+
