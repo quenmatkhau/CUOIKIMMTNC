@@ -195,8 +195,13 @@ def run():
         os.system('cat /tmp/frr/*_ospfd.log')
         info('***************************************\\n')
         
+    # Enable iptables logging for Mininet network namespaces
+    os.system('sysctl -w net.netfilter.nf_log_all_netns=1 > /dev/null 2>&1')
+
     net['outside'].cmd('ip route add 192.168.0.0/16 via 203.0.113.1')
     net['outside'].cmd('ip route add 172.16.1.0/24 via 203.0.113.1')
+    net['outside'].cmd('ip route add 203.0.113.100/32 via 203.0.113.1')
+    net['outside'].cmd('ip route add 203.0.113.200/32 via 203.0.113.1')
     
     # Start iperf3 servers on port 80 (since ACL blocks default 5201)
     net['server1'].cmd('iperf3 -s -p 80 &')
