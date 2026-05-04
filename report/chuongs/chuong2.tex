@@ -5,30 +5,48 @@
 \section{Biên dịch Địa chỉ (NAT/PAT) và Tường lửa (ACL)}
 
 % -----------------------------------------------------------
-\subsection{Cơ chế NAT/PAT}
+\subsection{Cơ sở Lý thuyết}
 % -----------------------------------------------------------
 
-Để các thiết bị trong mạng LAN (HR, IT) có thể truy cập Internet bằng một địa chỉ Public IP duy nhất, hệ thống triển khai cơ chế \textbf{PAT (Port Address Translation / NAT Overload)} trên Core Router. Ngược lại, để các dịch vụ trong khu vực DMZ có thể được truy cập từ bên ngoài, cơ chế \textbf{Static NAT (NAT tĩnh 1-to-1)} được thiết lập, ánh xạ các địa chỉ IP Private của DMZ Server sang các Public IP cụ thể (VD: 203.0.113.100 và 203.0.113.200).
-
-% -----------------------------------------------------------
-\subsection{Chính sách Bảo mật Firewall (ACL)}
-% -----------------------------------------------------------
-
-Bảo mật mạng được thực thi khắt khe thông qua các kịch bản \texttt{iptables}:
+\subsubsection{Network Address Translation (NAT)}
+NAT là kỹ thuật biến đổi địa chỉ IP trong phần Header của gói tin khi gói tin đi qua một thiết bị định tuyến.
 \begin{itemize}
-    \item \textbf{Standard ACL}: Ngăn chặn việc truy cập chéo không được phép từ vùng nội bộ (như phòng HR) trực tiếp vào vùng DMZ, hạn chế các rủi ro lan truyền mã độc (Lateral Movement).
-    \item \textbf{Extended ACL}: Chỉ cho phép lưu lượng dịch vụ Web (cổng 80, 443) đi từ môi trường Internet bên ngoài vào phân vùng DMZ. Tất cả các luồng giao thông khác (như SSH, Database, Telnet) đều bị từ chối (\texttt{DROP}) và ghi log lại.
+    \item \textbf{Static NAT (NAT Tĩnh)}: Ánh xạ cấu hình 1-1 giữa một địa chỉ IP Private và một địa chỉ IP Public. Giúp thiết bị bên ngoài Internet có thể chủ động kết nối vào một máy chủ nội bộ. Kỹ thuật này tác động vào địa chỉ đích (Destination NAT - DNAT).
+    \item \textbf{PAT (Port Address Translation / NAT Overload)}: Ánh xạ nhiều địa chỉ IP Private ra cùng một địa chỉ IP Public thông qua việc thay đổi và quản lý các số hiệu cổng (Port numbers). Kỹ thuật này tác động vào địa chỉ nguồn (Source NAT - SNAT) và thường được dùng cho máy tính nhân viên truy cập Internet.
+\end{itemize}
+
+\subsubsection{Access Control List (ACL) và Stateful Firewall}
+ACL là một danh sách các điều kiện được áp dụng trên các cổng (interfaces) của router nhằm lọc các gói tin đi qua mạng. Tường lửa trạng thái (Stateful Firewall) tiến tiến hơn ACL truyền thống ở chỗ nó có khả năng ghi nhớ trạng thái của các kết nối mạng (ví dụ: cờ TCP SYN, ACK) để đưa ra quyết định thay vì chỉ kiểm tra từng gói tin đơn lẻ. Linux sử dụng mô-đun \texttt{conntrack} và lệnh \texttt{iptables} để xây dựng kiến trúc tường lửa này.
+
+% -----------------------------------------------------------
+\subsection{Triển khai NAT và PAT Thực Tế}
+% -----------------------------------------------------------
+
+Kịch bản được áp dụng tập trung trên giao diện ngoại vi (core-eth4) của Core Router:
+\begin{itemize}
+    \item \textbf{Dành cho HR và IT}: Cấu hình \texttt{MASQUERADE} (một dạng tự động của SNAT) được áp dụng để toàn bộ mạng \texttt{192.168.10.0/24} và \texttt{192.168.20.0/24} có thể lướt web ẩn danh đằng sau địa chỉ Public của Router.
+    \item \textbf{Dành cho DMZ Servers}: Hai địa chỉ IP Public ảo (Virtual IPs) \texttt{203.0.113.100} và \texttt{203.0.113.200} được gắn vào ngoại vi Router. Bất kỳ lưu lượng nào gọi tới hai địa chỉ này đều được chuyển tiếp (DNAT) về địa chỉ thật của Server 1 (\texttt{172.16.1.10}) và Server 2 (\texttt{172.16.1.20}).
 \end{itemize}
 
 % -----------------------------------------------------------
-\subsection{Đánh giá Hiệu năng (Performance Overhead)}
+\subsection{Chính sách Bảo mật ACL Tối ưu}
 % -----------------------------------------------------------
 
-Hệ thống đã thực hiện đánh giá sự suy giảm hiệu năng do quá trình xử lý của NAT và ACL (Performance Overhead Benchmark):
+Để đảm bảo nguyên tắc \textbf{Zero Trust} (Không tin tưởng mặc định), hai lớp ACL được xây dựng dưới dạng script cấu hình \texttt{iptables}:
+\begin{enumerate}
+    \item \textbf{Bảo vệ chống Lateral Movement (Standard ACL)}: Gói tin có địa chỉ nguồn từ dải phòng HR (\texttt{192.168.10.0/24}) kết nối trực tiếp sang phân vùng DMZ bị \texttt{DROP} hoàn toàn. Quy tắc này ngăn chặn các rủi ro lan truyền mã độc từ máy tính người dùng nội bộ sang máy chủ nghiệp vụ.
+    \item \textbf{Kiểm soát dịch vụ đối ngoại (Extended ACL)}: Chỉ có các gói tin với giao thức TCP mang cổng đích là \texttt{80 (HTTP)} hoặc \texttt{443 (HTTPS)} đi từ bên ngoài mới được phép vượt qua bộ lọc để tới vùng DMZ. Để tối ưu hóa, quy tắc \texttt{--state ESTABLISHED,RELATED} được thêm vào đầu chuỗi để ưu tiên xử lý các kết nối hợp lệ đã được hình thành.
+\end{enumerate}
+
+% -----------------------------------------------------------
+\subsection{Đánh giá Hiệu năng (Performance Overhead Benchmark)}
+% -----------------------------------------------------------
+
+Mọi tính năng bảo mật đều đòi hỏi một cái giá về mặt tài nguyên. Đồ án đã tiến hành đo đạc thực nghiệm Performance Overhead bằng công cụ iPerf3 chuyên dụng.
 
 \begin{itemize}
-    \item \textbf{Trước khi áp dụng NAT/ACL (Baseline)}: Average Latency đạt 0.067 ms; Throughput đạt 73.6 Gbits/sec.
-    \item \textbf{Sau khi áp dụng NAT/ACL}: Average Latency đạt 0.065 ms; Throughput đạt 68.3 Gbits/sec.
+    \item \textbf{Baseline (Không NAT/ACL)}: Hệ thống định tuyến thuần túy đạt băng thông cực đại \textbf{73.6 Gbits/sec} với độ trễ phản hồi trung bình (Average Latency) \textbf{0.067 ms}.
+    \item \textbf{Applied (Kích hoạt NAT/ACL)}: Hệ thống đạt băng thông \textbf{68.3 Gbits/sec} và độ trễ \textbf{0.065 ms}.
 \end{itemize}
 
-Sự sụt giảm khoảng 7\% về băng thông (Throughput) là minh chứng cho chi phí xử lý cần thiết của CPU trên Core Router khi phải liên tục tra cứu bảng trạng thái (conntrack) của NAT và đối chiếu luật tường lửa (iptables) cho từng gói tin. Tuy nhiên, mức độ sụt giảm này hoàn toàn nằm trong giới hạn tối ưu và đảm bảo mạng hoạt động bình thường.
+\textbf{Phân tích}: Độ trễ gần như không có sự thay đổi đáng kể nhờ cơ chế tra cứu Hash-table hiệu quả của Linux Kernel. Tuy nhiên, sự suy giảm $7.2\%$ về tổng băng thông (Throughput) cho thấy chi phí tài nguyên (CPU Cycles) dành cho tác vụ theo dõi trạng thái kết nối (Connection Tracking) và dịch địa chỉ phần mềm. Kết quả này phản ánh chân thực những rào cản kỹ thuật của phần mềm tường lửa truyền thống, nhấn mạnh sự cần thiết của các bộ xử lý bảo mật chuyên dụng (ASIC/NPU) trong môi trường mạng lõi doanh nghiệp quy mô lớn.

@@ -5,23 +5,46 @@
 \section{Tổng quan và Thiết kế Topology Mạng 3 Lớp}
 
 % -----------------------------------------------------------
-\subsection{Kiến trúc Mạng Campus 3 Lớp}
+\subsection{Cơ sở Lý thuyết}
 % -----------------------------------------------------------
 
-Hệ thống mạng được thiết kế theo mô hình 3 lớp phân cấp chuẩn mực của Cisco (Core, Distribution, Access), đảm bảo tính mở rộng, dự phòng và hiệu năng cao cho doanh nghiệp.
-
+\subsubsection{Mô hình phân cấp 3 lớp (3-Tier Architecture)}
+Mô hình mạng 3 lớp của Cisco là tiêu chuẩn thiết kế kiến trúc mạng doanh nghiệp (Enterprise Network) nhằm đảm bảo tính toàn vẹn, khả năng mở rộng và hiệu năng cao. Kiến trúc này bao gồm:
 \begin{itemize}
-    \item \textbf{Lớp Core}: Đóng vai trò là xương sống (backbone) của mạng, chịu trách nhiệm chuyển tiếp gói tin với tốc độ cao nhất. Lớp Core kết nối trực tiếp với Internet thông qua bộ định tuyến biên (Outside) và cung cấp cơ chế NAT/PAT để bảo vệ mạng nội bộ.
-    \item \textbf{Lớp Distribution}: Chịu trách nhiệm thực thi các chính sách mạng (Routing, ACL) và gom lưu lượng từ lớp Access. Hệ thống sử dụng giao thức định tuyến động OSPF để tạo cấu trúc dự phòng.
-    \item \textbf{Lớp Access}: Cung cấp kết nối trực tiếp cho các thiết bị đầu cuối của người dùng (HR PC, IT PC) thông qua các switch chuyên dụng.
+    \item \textbf{Lớp Core (Lõi)}: Đóng vai trò là xương sống (backbone) của mạng. Chức năng chính là định tuyến các luồng giao thông với tốc độ cao nhất có thể. Tại lớp này, các thiết bị thường không áp dụng các chính sách bảo mật phức tạp để tránh gây trễ (latency).
+    \item \textbf{Lớp Distribution (Phân phối)}: Là cầu nối giữa lớp Core và Access. Lớp này thực hiện các chính sách định tuyến nội bộ, gom lưu lượng, lọc gói tin (ACL) và phân chia các miền Broadcast (VLAN).
+    \item \textbf{Lớp Access (Truy cập)}: Là lớp tiếp xúc trực tiếp với các thiết bị đầu cuối của người dùng (End-devices). Cung cấp quyền truy cập vào mạng và đảm bảo các tiêu chuẩn kết nối ban đầu.
 \end{itemize}
 
-Bên cạnh đó, một phân vùng mạng cách ly \textbf{DMZ (Demilitarized Zone)} được thiết lập riêng biệt, chứa các hệ thống máy chủ (Server 1, Server 2) cung cấp dịch vụ ra bên ngoài, nhằm tách biệt hoàn toàn các nguy cơ tấn công khỏi mạng nội bộ.
+\subsubsection{Vùng phi quân sự (Demilitarized Zone - DMZ)}
+DMZ là một vùng mạng con độc lập nằm giữa mạng nội bộ an toàn (LAN) và mạng công cộng không an toàn (Internet). DMZ chứa các máy chủ cung cấp dịch vụ ra bên ngoài (Web, Mail, DNS). Mục đích của DMZ là tạo ra một lớp bảo vệ bổ sung: ngay cả khi hacker xâm nhập thành công vào máy chủ trong DMZ, chúng vẫn bị ngăn chặn bởi tường lửa bên trong và không thể dễ dàng tiếp cận các dữ liệu nhạy cảm của hệ thống nội bộ.
+
+\subsubsection{Giao thức Định tuyến OSPF}
+OSPF (Open Shortest Path First) là một giao thức định tuyến động thuộc nhóm Link-State (Trạng thái liên kết) hoạt động dựa trên thuật toán Dijkstra. OSPF thu thập thông tin về trạng thái đường truyền từ các router lân cận để xây dựng một bản đồ mạng hoàn chỉnh (Topology Table), từ đó tính toán ra tuyến đường ngắn nhất và tối ưu nhất để chuyển tiếp dữ liệu. OSPF có khả năng hội tụ (convergence) rất nhanh khi có sự cố đứt cáp hoặc thay đổi cấu trúc mạng.
 
 % -----------------------------------------------------------
-\subsection{Triển khai Định tuyến động OSPF}
+\subsection{Triển khai Kiến trúc Mạng Campus thực tế}
 % -----------------------------------------------------------
 
-Để đảm bảo khả năng hội tụ nhanh chóng và tính sẵn sàng cao, giao thức định tuyến OSPF (Open Shortest Path First) được triển khai trên toàn bộ các Router Core và Distribution. 
+Dựa trên cơ sở lý thuyết, hệ thống mạng mô phỏng trên nền tảng Mininet được xây dựng gồm các thành phần:
 
-Đặc biệt, hệ thống đã giải quyết triệt để vấn đề xung đột tài nguyên khi chạy đa tiến trình FRRouting trên môi trường ảo hóa bằng cách cách ly các Socket VTY (\texttt{zebra} và \texttt{ospfd}) vào các thư mục độc lập. Điều này loại bỏ hoàn toàn việc sử dụng Static Route (định tuyến tĩnh), đáp ứng tuyệt đối tiêu chuẩn tự động hóa của hệ thống mạng hiện đại.
+\begin{itemize}
+    \item \textbf{Lớp Core}: Gồm 1 Router trung tâm (Core Router) với địa chỉ mạng kết nối nội bộ là \texttt{10.0.0.0/30} và kết nối ra mạng bên ngoài Outside qua địa chỉ Public \texttt{203.0.113.1}.
+    \item \textbf{Lớp Distribution}: Gồm 2 Router (Dist1, Dist2) kết nối dự phòng chéo với Core Router để đảm bảo High Availability (Tính sẵn sàng cao).
+    \item \textbf{Lớp Access}: Các Switch (Acc1, Acc2) kết nối tới các phòng ban. Phân vùng HR (Nhân sự) sử dụng dải mạng \texttt{192.168.10.0/24}, và phân vùng IT sử dụng dải mạng \texttt{192.168.20.0/24}.
+    \item \textbf{DMZ Zone}: Chứa Server 1 và Server 2 sử dụng dải IP Private \texttt{172.16.1.0/24}, kết nối trực tiếp vào một Switch riêng thuộc quản lý của Core Router để dễ dàng áp đặt các chính sách kiểm soát luồng.
+\end{itemize}
+
+% -----------------------------------------------------------
+\subsection{Cấu hình Định tuyến động FRRouting}
+% -----------------------------------------------------------
+
+Để triển khai OSPF trên môi trường ảo hóa Mininet, bộ phần mềm \textbf{FRRouting (FRR)} đã được sử dụng. Một trong những thách thức kỹ thuật lớn nhất là hiện tượng xung đột Socket IPC (Inter-Process Communication) khi chạy nhiều tiến trình OSPF Daemon trên cùng một máy chủ vật lý.
+
+Giải pháp được đưa ra là ép buộc từng tiến trình \texttt{zebra} (trình quản lý bảng định tuyến) và \texttt{ospfd} (trình giao tiếp OSPF) sử dụng các tệp tin Socket hoàn toàn độc lập thông qua cờ \texttt{-z}:
+\begin{verbatim}
+/usr/lib/frr/zebra -z /tmp/frr/core_zebra.api -u frr -g frr
+/usr/lib/frr/ospfd -z /tmp/frr/core_zebra.api -u frr -g frr
+\end{verbatim}
+
+Nhờ sự tinh chỉnh về kiến trúc phần mềm, hệ thống đã loại bỏ hoàn toàn sự phụ thuộc vào Static Route. Khi khởi động, các Router tự động trao đổi bản tin Hello Packet, hình thành quan hệ láng giềng (Adjacency), đồng bộ hóa cơ sở dữ liệu Link-State và tự thiết lập bảng định tuyến hội tụ chỉ trong vòng chưa tới 15 giây.

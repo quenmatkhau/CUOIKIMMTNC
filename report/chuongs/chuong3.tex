@@ -5,31 +5,47 @@
 \section{Cân bằng tải và Phân tích Trí tuệ Đe dọa}
 
 % -----------------------------------------------------------
-\subsection{Cơ chế Cân bằng tải động (Dynamic Load Balancing)}
+\subsection{Cơ sở Lý thuyết Cân bằng Tải (Load Balancing)}
 % -----------------------------------------------------------
 
-Hệ thống DMZ được trang bị cơ chế Cân bằng tải động, giám sát lưu lượng mạng theo thời gian thực (real-time) sử dụng \texttt{iptables byte accounting}. Khi băng thông đi vào máy chủ chính (Server 1) vượt quá ngưỡng cho phép (20 Mbps), hệ thống sẽ tự động chuyển hướng các luồng kết nối mới sang máy chủ dự phòng (Server 2) thông qua quy tắc DNAT động.
+Cân bằng tải là quá trình phân phối các tải trọng tính toán (hoặc lưu lượng mạng) một cách đồng đều trên một cụm máy chủ. Điều này không chỉ giúp tối ưu hóa thời gian phản hồi mà còn ngăn chặn rủi ro quá tải gây sập hệ thống (Denial of Service).
+Thay vì sử dụng thuật toán tuần tự (Round-Robin) thiếu độ nhạy bén, đồ án ứng dụng cơ chế \textbf{Threshold-based Load Balancing (Cân bằng tải theo ngưỡng động)}:
+\begin{itemize}
+    \item Hệ thống liên tục thu thập bộ đếm byte phần cứng (Byte Accounting) từ iptables để đo lường băng thông thực tế trong chu kỳ 1 giây.
+    \item Áp dụng nguyên lý \textbf{Hysteresis (Hiện tượng trễ)} để tránh hiện tượng \textbf{Flapping} – trạng thái máy chủ bị lật qua lật lại liên tục khi lưu lượng dao động ngay sát mốc quá tải.
+\end{itemize}
+
+% -----------------------------------------------------------
+\subsection{Triển khai Cơ chế Cân bằng Tải Động}
+% -----------------------------------------------------------
+
+Mặc định, mọi lưu lượng truy cập từ Internet vào Public IP \texttt{203.0.113.100} đều được chuyển tiếp cho Máy chủ chính (Server 1). Một kịch bản giám sát bằng Python chạy nền sẽ kiểm tra lưu lượng đi vào hệ thống.
+Khi băng thông thực tế vượt ngưỡng \textbf{20 Mbps}, hệ thống tự động thiết lập một luật \texttt{iptables DNAT} mới đè lên luật cũ, bẻ lái toàn bộ các kết nối mới chuyển hướng sang Máy chủ dự phòng (Server 2 - IP \texttt{203.0.113.200}). Nhờ cơ chế \texttt{conntrack}, các kết nối TCP cũ trên Server 1 không bị cắt đứt đột ngột, đảm bảo trải nghiệm người dùng liền mạch.
+Chỉ khi lưu lượng giảm sâu xuống dưới ngưỡng Hysteresis \textbf{10 Mbps} (50\% so với ngưỡng quá tải), hệ thống mới tự tin phục hồi lại trạng thái định tuyến ban đầu.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{image/load_balancer_chart.png}
-    \caption{Biểu đồ Cân bằng tải động và các sự kiện chuyển hướng}
+    \caption{Biểu đồ Cân bằng tải động và các sự kiện chuyển hướng ứng dụng Anti-Flapping}
     \label{fig:lb_chart}
 \end{figure}
 
-Như được thể hiện trên Hình~\ref{fig:lb_chart}, hệ thống ứng dụng thuật toán Anti-Flapping (chống lật trạng thái) bằng cách thiết lập ngưỡng Hysteresis ở mức 50\% (10 Mbps). Điều này đảm bảo rằng lưu lượng sẽ không bị trả về Server 1 ngay lập tức khi băng thông vừa giảm xuống dưới 20 Mbps, qua đó duy trì tính ổn định tuyệt đối cho các kết nối đang diễn ra trên toàn mạng.
-
 % -----------------------------------------------------------
-\subsection{Mô phỏng Tấn công và Phân tích Threat Intelligence}
+\subsection{Mô phỏng Tấn công mạng (Network Attacks)}
 % -----------------------------------------------------------
 
-Để đánh giá mức độ hiệu quả của chính sách bảo mật Firewall (ACL), một kịch bản tấn công mạng toàn diện đã được mô phỏng. Kịch bản bao gồm hai giai đoạn:
+Để minh chứng cho khả năng phòng thủ của ACL, hai kỹ thuật tấn công trinh sát tiêu biểu đã được mô phỏng lập trình:
 \begin{itemize}
-    \item \textbf{External Port Scan}: Kẻ tấn công từ mạng Outside thực hiện quét các cổng nhạy cảm (SSH, SMTP, MySQL, v.v.) trên DMZ Web Server.
-    \item \textbf{Internal Lateral Movement}: Một máy tính bị nhiễm mã độc tại phân vùng HR thực hiện rà quét (Ping Sweep) hòng tìm kiếm lỗ hổng bên trong khu vực máy chủ DMZ.
+    \item \textbf{Port Scan (Quét Cổng)}: Kẻ tấn công liên tục cố gắng mở các kết nối TCP vào các dịch vụ quản trị nhạy cảm (SSH - 22, Telnet - 23, MySQL - 3306) để tìm kiếm dịch vụ đang chạy lỗi.
+    \item \textbf{Ping Sweep (Quét Dải Mạng)}: Thiết bị nhiễm mã độc sử dụng ICMP Echo Request rà quét toàn bộ dải IP \texttt{172.16.1.0/24} để lập bản đồ mạng nội bộ.
 \end{itemize}
+Tất cả các nỗ lực xâm nhập này bị chặn đứng hoàn toàn ở lớp mạng, đồng thời hệ thống \texttt{iptables LOG} kích hoạt để sao lưu dấu vết vào \texttt{dmesg} (Kernel Logs).
 
-Hệ thống ACL không chỉ chặn đứng các kết nối bất hợp pháp này mà còn lưu lại toàn bộ siêu dữ liệu thông qua cơ chế \texttt{LOG} của Iptables.
+% -----------------------------------------------------------
+\subsection{Phân tích Threat Intelligence (Trí tuệ Đe dọa)}
+% -----------------------------------------------------------
+
+Các bản ghi thô (raw logs) thường tốn nhiều công sức để phân tích. Do đó, một hệ thống phân tích nhật ký tự động được phát triển để trích xuất địa chỉ IP Kẻ tấn công (Attacker SRC), giao thức và số hiệu cổng (DPT), từ đó kết xuất thành một Bản đồ Nhiệt (Heatmap).
 
 \begin{figure}[H]
     \centering
@@ -38,10 +54,17 @@ Hệ thống ACL không chỉ chặn đứng các kết nối bất hợp pháp 
     \label{fig:threat_heatmap}
 \end{figure}
 
-Hình~\ref{fig:threat_heatmap} minh họa Bản đồ nhiệt (Heatmap) được trích xuất trực tiếp từ Kernel Logs (\texttt{dmesg}). Biểu đồ cung cấp cái nhìn trực quan về nguồn gốc tấn công (Attacker Source IP) và các dịch vụ mục tiêu (Target Port / Protocol). Đây là minh chứng rõ ràng cho tính năng \textbf{Traceability (Truy xuất nguồn gốc)}, một yêu cầu bắt buộc đối với các hệ thống phòng thủ chuyên sâu hiện đại.
+Hình~\ref{fig:threat_heatmap} trực quan hóa các vectơ tấn công đang diễn ra trong hệ thống. Hệ thống giám sát (SOC) có thể nhanh chóng nhận định dải IP \texttt{203.0.113.10} đang là tâm điểm của một cuộc tấn công do thám có hệ thống. Dữ liệu này chứng minh thỏa mãn tiêu chuẩn **Traceability (Truy xuất nguồn gốc rủi ro)** – nền tảng để triển khai các hệ thống phản hồi tự động (SOAR) trong tương lai.
 
 % -----------------------------------------------------------
-\subsection{Kết luận chung}
+\subsection{Kết luận chung Đồ án}
 % -----------------------------------------------------------
 
-Đồ án đã triển khai thành công một kiến trúc mạng 3 lớp chuẩn mực dành cho Campus/Enterprise. Việc kết hợp chặt chẽ giữa định tuyến động (OSPF), phân giải địa chỉ (NAT/PAT), tường lửa (ACL), cân bằng tải động và hệ thống giám sát đã tạo nên một giải pháp mạng toàn diện, không chỉ đảm bảo hiệu năng cao mà còn cực kỳ an toàn trước các rủi ro an ninh mạng hiện nay.
+Trải qua 4 Giai đoạn phát triển phức tạp, Đồ án đã cấu trúc thành công một mạng doanh nghiệp toàn diện mô phỏng trên nền tảng SDN/Mininet:
+\begin{enumerate}
+    \item \textbf{Định tuyến & Thiết kế}: Hoàn thiện mô hình 3 lớp chuẩn, ứng dụng thuật toán định tuyến động OSPF triệt để giúp hệ thống tự phục hồi sau sự cố mạng.
+    \item \textbf{Biên dịch địa chỉ}: Khai thác tối đa hiệu năng mạng ảo hóa kết hợp tĩnh và động (NAT Overload) với hiệu năng suy giảm dưới ngưỡng 8\%.
+    \item \textbf{Sẵn sàng Cao (HA)}: Thiết kế thuật toán giám sát ngưỡng quá tải kết hợp chống lật trạng thái, chia sẻ tài nguyên tính toán tự động qua cụm DMZ.
+    \item \textbf{Bảo mật Chuyên sâu}: Ứng dụng triết lý Zero Trust bảo vệ lõi mạng khỏi các cuộc tấn công di chuyển ngang, trang bị khả năng vẽ bản đồ phân tích cảnh báo thông minh.
+\end{enumerate}
+Kết quả này khẳng định hệ thống hoàn toàn sẵn sàng đáp ứng các kịch bản mạng máy tính chịu tải lớn, đe dọa cao của môi trường thực tế.
