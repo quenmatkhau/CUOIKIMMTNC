@@ -191,7 +191,9 @@ sudo python3 src/topology\(1\).py
 core bash src/acl.sh apply
 # 3. Bật Load Balancer
 core python3 src/load_balancer.py &
-# 4. Tấn công mô phỏng
+# 4. Tạo tải iperf3 (Web traffic port 80)
+outside iperf3 -c 203.0.113.100 -p 80 -t 40 -b 30M &
+# 5. Tấn công mô phỏng
 outside python3 src/attack_sim.py
 hr_pc python3 src/attack_sim.py
 # 5. Thoát

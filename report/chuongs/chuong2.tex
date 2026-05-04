@@ -45,8 +45,8 @@ Kịch bản được áp dụng tập trung trên giao diện ngoại vi (core-
 Mọi tính năng bảo mật đều đòi hỏi một cái giá về mặt tài nguyên. Đồ án đã tiến hành đo đạc thực nghiệm Performance Overhead bằng công cụ iPerf3 chuyên dụng.
 
 \begin{itemize}
-    \item \textbf{Baseline (Không NAT/ACL)}: Hệ thống định tuyến thuần túy đạt băng thông cực đại \textbf{73.6 Gbits/sec} với độ trễ phản hồi trung bình (Average Latency) \textbf{0.067 ms}.
-    \item \textbf{Applied (Kích hoạt NAT/ACL)}: Hệ thống đạt băng thông \textbf{68.3 Gbits/sec} và độ trễ \textbf{0.065 ms}.
+    \item \textbf{Baseline (Không NAT/ACL)}: Hệ thống định tuyến thuần túy đạt băng thông cực đại \textbf{71.5 Gbits/sec} với độ trễ phản hồi trung bình (Average Latency) \textbf{0.092 ms}.
+    \item \textbf{Applied (Kích hoạt NAT/ACL)}: Hệ thống đạt băng thông \textbf{65.7 Gbits/sec} và độ trễ \textbf{0.058 ms}.
 \end{itemize}
 
 \textbf{Phân tích}: Độ trễ gần như không có sự thay đổi đáng kể nhờ cơ chế tra cứu Hash-table hiệu quả của Linux Kernel. Tuy nhiên, sự suy giảm $7.2\%$ về tổng băng thông (Throughput) cho thấy chi phí tài nguyên (CPU Cycles) dành cho tác vụ theo dõi trạng thái kết nối (Connection Tracking) và dịch địa chỉ phần mềm. Kết quả này phản ánh chân thực những rào cản kỹ thuật của phần mềm tường lửa truyền thống, nhấn mạnh sự cần thiết của các bộ xử lý bảo mật chuyên dụng (ASIC/NPU) trong môi trường mạng lõi doanh nghiệp quy mô lớn.
