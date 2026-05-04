@@ -1,0 +1,13 @@
+# Performance Overhead Benchmark (NAT & ACL)
+Date: 2026-05-01 11:41:39
+
+## 1. Without NAT & ACL (Baseline)
+- Average Latency: 0.067 ms
+- Throughput: 73.6 Gbits/sec
+
+## 2. With NAT & ACL (Applied)
+- Average Latency: 0.065 ms
+- Throughput: 68.3 Gbits/sec
+
+## 3. Analysis
+Latency difference reflects the processing time required for the firewall to inspect packets and iptables to translate addresses. Throughput difference highlights the CPU/bandwidth overhead of NAT/PAT state tracking and ACL rule matching on the core router.
