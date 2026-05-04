@@ -1,0 +1,17 @@
+\babel@toc {vietnamese}{}\relax 
+\contentsline {section}{\hbox to\@tempdima {\hfil } TÓM TẮT}{v}{section*.1}%
+\contentsline {section}{DANH MỤC HÌNH VẼ}{vii}{section*.1}%
+\contentsline {section}{DANH MỤC BẢNG BIỂU}{viii}{section*.1}%
+\contentsline {section}{\hbox to\@tempdima {\hfil } DANH MỤC CÁC CHỮ VIẾT TẮT}{ix}{section*.2}%
+\contentsline {section}{\numberline {1}Tổng quan và Thiết kế Topology Mạng 3 Lớp}{1}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Kiến trúc Mạng Campus 3 Lớp}{1}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}Triển khai Định tuyến động OSPF}{1}{subsection.1.2}%
+\contentsline {section}{\numberline {2}Biên dịch Địa chỉ (NAT/PAT) và Tường lửa (ACL)}{2}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Cơ chế NAT/PAT}{2}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Chính sách Bảo mật Firewall (ACL)}{2}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Đánh giá Hiệu năng (Performance Overhead)}{2}{subsection.2.3}%
+\contentsline {section}{\numberline {3}Cân bằng tải và Phân tích Trí tuệ Đe dọa}{3}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Cơ chế Cân bằng tải động (Dynamic Load Balancing)}{3}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Mô phỏng Tấn công và Phân tích Threat Intelligence}{3}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Kết luận chung}{4}{subsection.3.3}%
+\contentsline {section}{TÀI LIỆU THAM KHẢO}{5}{subsection.3.3}%
