@@ -20,9 +20,12 @@ spec.loader.exec_module(topology)
 def run_benchmark():
     info("*** Starting topology for Benchmark...\n")
     topology.stop_ospf()
+    # Clean up any leftover Mininet state from previous runs
+    os.system('mn --clean > /dev/null 2>&1')
     topo = topology.CampusTopo()
     net = Mininet(topo=topo, link=TCLink, controller=None)
     net.start()
+
     
     topology.setup_ospf(net)
     
