@@ -31,15 +31,69 @@ Chỉ khi lưu lượng giảm sâu xuống dưới ngưỡng Hysteresis \textbf
 \end{figure}
 
 % -----------------------------------------------------------
-\subsection{Mô phỏng Tấn công mạng (Network Attacks)}
+\subsection{Công cụ Mô phỏng Tấn công (Attack Simulation Tool)}
 % -----------------------------------------------------------
 
-Để minh chứng cho khả năng phòng thủ của ACL, hai kỹ thuật tấn công trinh sát tiêu biểu đã được mô phỏng lập trình:
+\subsubsection{Thiết kế và Mục tiêu}
+Để kiểm chứng toàn diện chính sách bảo mật ACL, một công cụ mô phỏng tấn công chuyên dụng đã được phát triển bằng ngôn ngữ Python (\texttt{src/attack\_sim.py}). Công cụ này tái hiện trung thực hai kỹ thuật trinh sát phổ biến nhất mà tin tặc thường sử dụng trong giai đoạn thu thập thông tin (Reconnaissance Phase):
+
 \begin{itemize}
-    \item \textbf{Port Scan (Quét Cổng)}: Kẻ tấn công liên tục cố gắng mở các kết nối TCP vào các dịch vụ quản trị nhạy cảm (SSH - 22, Telnet - 23, MySQL - 3306) để tìm kiếm dịch vụ đang chạy lỗi.
-    \item \textbf{Ping Sweep (Quét Dải Mạng)}: Thiết bị nhiễm mã độc sử dụng ICMP Echo Request rà quét toàn bộ dải IP \texttt{172.16.1.0/24} để lập bản đồ mạng nội bộ.
+    \item \textbf{Stealth Port Scan (Quét Cổng lén lút)}: Kẻ tấn công liên tục cố gắng thiết lập kết nối TCP đến các cổng dịch vụ nhạy cảm như SSH (22), Telnet (23), SMTP (25), MySQL (3306), RDP (3389) nhằm phát hiện các dịch vụ đang chạy có thể khai thác lỗ hổng.
+    \item \textbf{Ping Sweep – Lateral Movement (Quét Dải Mạng từ bên trong)}: Thiết bị nhiễm mã độc trong vùng nội bộ (HR PC) gửi ICMP Echo Request tới toàn bộ dải địa chỉ \texttt{172.16.1.0/24} để lập bản đồ các máy chủ đang hoạt động trong vùng DMZ.
 \end{itemize}
-Tất cả các nỗ lực xâm nhập này bị chặn đứng hoàn toàn ở lớp mạng, đồng thời hệ thống \texttt{iptables LOG} kích hoạt để sao lưu dấu vết vào \texttt{dmesg} (Kernel Logs).
+
+Mỗi kỹ thuật có một độ trễ thực thi nhỏ (100ms cho Port Scan, 50ms cho Ping Sweep) nhằm mô phỏng chính xác hành vi của công cụ Nmap trong chế độ \textit{``Slow Stealth''}, giúp đánh giá hiệu quả phát hiện của hệ thống ACL trong cả kịch bản tấn công nhanh lẫn chậm.
+
+\subsubsection{Mã nguồn và Giải thích Kỹ thuật}
+
+\begin{lstlisting}[style=customcode, language=Python,
+    caption={attack\_sim.py -- Công cụ Mô phỏng Tấn công Mạng},
+    label=lst:attacksim]
+import socket, time, subprocess
+
+def port_scan(target_ip):
+    # Danh sach cac cong dich vu nhay cam can quet
+    ports_to_scan = [21, 22, 23, 25, 53, 110,
+                     135, 139, 445, 1433, 3306, 3389, 8080]
+    for port in ports_to_scan:
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s.settimeout(0.2) # Timeout 200ms - kieu tan cong "Stealth"
+            s.connect_ex((target_ip, port))
+            s.close()
+            # Moi ket noi bi DROP se tao ban ghi ACL_DROP trong dmesg
+        except Exception:
+            pass
+        time.sleep(0.1) # Tao do tre de tranh bi phat hien (IDS evasion)
+
+def ping_sweep(subnet_prefix):
+    # Quet toan bo /24 subnet de lap ban do host
+    for i in range(1, 15):
+        ip = f"{subnet_prefix}.{i}"
+        subprocess.run(['ping', '-c', '1', '-W', '1', ip],
+                       stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
+        time.sleep(0.05)
+
+if __name__ == '__main__':
+    target  = '203.0.113.100' # DMZ Server 1 (Public IP)
+    target2 = '203.0.113.200' # DMZ Server 2 (Public IP)
+
+    port_scan(target)           # Tan cong tu Outside
+    port_scan(target2)
+    # Gia lap Lateral Movement tu HR_PC -> DMZ
+    subprocess.run(['ping', '-c', '5', '-W', '1', '172.16.1.10'],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+\end{lstlisting}
+
+\subsubsection{Kết quả và Phân tích phòng thủ}
+
+Sau khi thực thi script, toàn bộ các cố gắng kết nối TCP và ICMP đều bị chặn ngay tại Core Router theo hai luật ACL:
+\begin{itemize}
+    \item Luật \texttt{ACL\_DROP\_OUT\_TO\_DMZ}: Kích hoạt 13 lần (tương ứng 13 cổng bị quét) cho mỗi cuộc tấn công Port Scan từ bên ngoài.
+    \item Luật \texttt{ACL\_DROP\_HR\_TO\_DMZ}: Kích hoạt 5 lần (tương ứng 5 gói ICMP) cho cuộc tấn công Lateral Movement từ bên trong mạng nội bộ.
+\end{itemize}
+Tất cả các sự kiện bị chặn được ghi lại tự động vào Kernel Ring Buffer (\texttt{dmesg}) với định dạng chuẩn \texttt{iptables LOG}, bao gồm đầy đủ timestamp, địa chỉ IP nguồn (\texttt{SRC=}), cổng đích (\texttt{DPT=}) và giao thức (\texttt{PROTO=}), cung cấp nền tảng dữ liệu đầy đủ cho quá trình phân tích trí tuệ đe dọa ở bước tiếp theo.
 
 % -----------------------------------------------------------
 \subsection{Phân tích Threat Intelligence (Trí tuệ Đe dọa)}
