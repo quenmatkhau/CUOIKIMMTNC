@@ -108,7 +108,7 @@ mininet> core python3 src/load_balancer.py &
 
 **Bước 3:** Tạo tải cho Server 1 từ máy `outside`:
 ```
-mininet> outside iperf3 -c 203.0.113.100 -t 60 -b 30M &
+mininet> outside iperf3 -c 203.0.113.100 -p 80 -t 60 -b 30M &
 ```
 
 **Bước 4:** Theo dõi quá trình chuyển hướng trong terminal Load Balancer.

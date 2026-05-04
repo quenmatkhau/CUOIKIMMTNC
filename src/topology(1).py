@@ -198,6 +198,10 @@ def run():
     net['outside'].cmd('ip route add 192.168.0.0/16 via 203.0.113.1')
     net['outside'].cmd('ip route add 172.16.1.0/24 via 203.0.113.1')
     
+    # Start iperf3 servers on port 80 (since ACL blocks default 5201)
+    net['server1'].cmd('iperf3 -s -p 80 &')
+    net['server2'].cmd('iperf3 -s -p 80 &')
+    
     info('*** Routing Table on Core Router:\\n')
     info(net['core'].cmd('ip route'))
     
