@@ -26,10 +26,14 @@ def run_benchmark():
     
     topology.setup_ospf(net)
     
-    core = net.get('core')
-    it_pc = net.get('it_pc')
+    core    = net.get('core')
+    it_pc   = net.get('it_pc')
     outside = net.get('outside')
-    
+    dist1   = net.get('dist1')
+    dist2   = net.get('dist2')
+
+
+
     info("*** Waiting for OSPF convergence (max 45s)...\n")
     for _ in range(15):
         route_out = core.cmd('ip route')
