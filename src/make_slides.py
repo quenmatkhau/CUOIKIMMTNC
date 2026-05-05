@@ -121,49 +121,44 @@ txt(s, "Phase 1–4 Complete  |  OSPF  ·  NAT/PAT  ·  ACL  ·  Load Balancer  
     size=14, color=LIGHT_GRAY, align=PP_ALIGN.CENTER)
 
 # ══════════════════════════════════════════════════════════════
-# SLIDE 2 — TOPOLOGY OVERVIEW
+# SLIDE 2 — TOPOLOGY OVERVIEW (with diagram image)
 # ══════════════════════════════════════════════════════════════
 s = prs.slides.add_slide(BLANK)
 bg(s)
-txt(s, "TOPOLOGY MẠNG", Inches(0.5), Inches(0.2), Inches(10), Inches(0.6),
-    size=28, bold=True, color=ACCENT)
-hline(s, Inches(0.9))
+txt(s, "TOPOLOGY MẠNG — SƠ ĐỒ HỆ THỐNG", Inches(0.5), Inches(0.15), Inches(12), Inches(0.55),
+    size=26, bold=True, color=ACCENT)
+hline(s, Inches(0.8))
 
-# Layer cards
-layers = [
-    ("INTERNET / OUTSIDE", "203.0.113.0/24", DANGER),
-    ("CORE ROUTER",        "NAT · ACL · OSPF · Load Balancer", ACCENT),
-    ("DISTRIBUTION",       "Dist1 (10.0.0.2)  ·  Dist2 (10.0.0.6)", RGBColor(0x7b,0x68,0xee)),
-    ("ACCESS + HOSTS",     "HR 192.168.10.0/24  ·  IT 192.168.20.0/24", SUCCESS),
-    ("DMZ SERVERS",        "Server1 172.16.1.10  ·  Server2 172.16.1.20", ACCENT2),
+# ── Topology image (left, big) ──
+topo_img = os.path.join(PROJ_DIR, "result", "topology.png")
+add_image(s, topo_img, Inches(0.3), Inches(0.9), Inches(8.6), Inches(5.8))
+
+# ── Right panel — layer summary ──
+card(s, Inches(9.15), Inches(0.9), Inches(3.85), Inches(5.8), CARD_BG)
+txt(s, "Kiến trúc 3 lớp", Inches(9.35), Inches(1.0), Inches(3.45), Inches(0.4),
+    size=14, bold=True, color=ACCENT)
+
+layers_info = [
+    ("🌐 OUTSIDE",    "203.0.113.10/24\nMáy mô phỏng Internet",            DANGER),
+    ("⚙  CORE",       "NAT/PAT · ACL · DNAT\n203.0.113.1/24 (GW)",         ACCENT),
+    ("🔀 DIST-1/2",   "OSPF RID 2.2.2.2 / 3.3.3.3\nRedundant HA links",    RGBColor(0x7b,0x68,0xee)),
+    ("🖥  ACCESS",    "Acc-SW-1 (HR) · Acc-SW-2 (IT)\nVLAN 10.x / 20.x",   SUCCESS),
+    ("🔒 DMZ",        "Server1 172.16.1.10\nServer2 172.16.1.20",           ACCENT2),
 ]
-for i, (title, sub, col) in enumerate(layers):
-    x = Inches(0.5) + i * Inches(2.55)
-    card(s, x, Inches(1.2), Inches(2.4), Inches(1.5), CARD_BG)
-    line = s.shapes.add_shape(1, x, Inches(1.2), Inches(2.4), Pt(5))
-    line.fill.solid(); line.fill.fore_color.rgb = col; line.line.fill.background()
-    txt(s, title, x + Inches(0.1), Inches(1.4), Inches(2.2), Inches(0.4),
+y_start = Inches(1.5)
+for label, detail, col in layers_info:
+    rect = s.shapes.add_shape(1, Inches(9.25), y_start, Pt(4), Inches(0.65))
+    rect.fill.solid(); rect.fill.fore_color.rgb = col; rect.line.fill.background()
+    txt(s, label,  Inches(9.45), y_start,          Inches(3.3), Inches(0.3),
         size=11, bold=True, color=col)
-    txt(s, sub, x + Inches(0.1), Inches(1.85), Inches(2.2), Inches(0.7),
+    txt(s, detail, Inches(9.45), y_start+Inches(0.3), Inches(3.3), Inches(0.4),
         size=9, color=LIGHT_GRAY)
+    y_start += Inches(1.0)
 
-# Arrow connectors (simple lines)
-arrow_y = Inches(2.95)
-for i in range(4):
-    x1 = Inches(0.5) + i * Inches(2.55) + Inches(2.4)
-    ln = s.shapes.add_shape(1, x1, arrow_y, Inches(0.15), Pt(2))
-    ln.fill.solid(); ln.fill.fore_color.rgb = ACCENT; ln.line.fill.background()
-
-# Key facts box
-txt(s, "Kết quả đạt được", Inches(0.5), Inches(3.0), Inches(12), Inches(0.4),
-    size=16, bold=True, color=ACCENT)
-facts = [
-    "OSPF hội tụ hoàn toàn (<15s) — loại bỏ Static Route",
-    "Redundant links: Dist1 ↔ Acc1/2 và Dist2 ↔ Acc1/2 (High Availability)",
-    "DMZ cô lập hoàn toàn với LAN nội bộ qua ACL Extended",
-    "Core Router xử lý đồng thời NAT/PAT + Static NAT 1-to-1 cho 2 Server",
-]
-bullet_box(s, facts, Inches(0.5), Inches(3.5), Inches(12), Inches(3.5), size=15)
+# Legend strip at bottom-right
+txt(s, "── Primary   - - Backup/HA   ── DMZ link   ·· OSPF backbone",
+    Inches(9.15), Inches(6.55), Inches(3.85), Inches(0.35),
+    size=8, color=LIGHT_GRAY)
 
 # ══════════════════════════════════════════════════════════════
 # SLIDE 3 — NAT & ACL
