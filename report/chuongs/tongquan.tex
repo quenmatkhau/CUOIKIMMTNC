@@ -1,0 +1,23 @@
+\section*{Tóm tắt \& Sơ đồ Hệ thống Mạng}
+\phantomsection\addcontentsline{toc}{section}{\numberline{} Tóm tắt \& Sơ đồ Hệ thống Mạng}
+
+\subsection*{Tóm tắt Đồ án}
+Đồ án này trình bày toàn bộ quá trình thiết kế, cấu hình và bảo mật một hệ thống mạng doanh nghiệp (Campus Network) theo mô hình 3 lớp chuẩn mực (Core, Distribution, Access) trên môi trường ảo hóa SDN/Mininet. Hệ thống được phát triển theo 4 giai đoạn chính (Phase 1-4), hướng tới việc ứng dụng các công nghệ mạng tiên tiến và triết lý bảo mật Zero Trust:
+
+\begin{itemize}
+    \item \textbf{Định tuyến động OSPF (Phase 1)}: Sử dụng nền tảng FRRouting (FRR) để cấu hình định tuyến liên vùng, kết hợp cơ chế Load Balancing nội bộ thông qua Equal-Cost Multi-Path (ECMP). Hệ thống có thiết kế dự phòng chéo (Redundant/HA links), đảm bảo mạng tự phục hồi hội tụ lại khi xảy ra đứt cáp.
+    \item \textbf{Biên dịch địa chỉ NAT (Phase 2)}: Khai thác iptables để triển khai NAT Overload (PAT) cho phép mạng nội bộ truy cập Internet, đồng thời cấu hình Static NAT (DNAT) nhằm cấp phát Virtual IP (VIP) đưa các dịch vụ Web nội bộ ra ngoài vùng phi quân sự (DMZ).
+    \item \textbf{Bảo mật Zero Trust \& Cân bằng tải (Phase 3)}: Thiết lập tường lửa theo nguyên tắc chỉ mở các cổng thiết yếu (Port 80/443). Xây dựng một kịch bản Load Balancer động bằng Python, phân tích băng thông (Throughput) liên tục và thực hiện điều phối luồng dữ liệu thông minh nhằm chống hiện tượng lật trạng thái (Flapping).
+    \item \textbf{Phân tích Tình báo An ninh (Phase 4)}: Mô phỏng các cuộc tấn công quét cổng (Port Scan) và truy quét di chuyển ngang (Ping Sweep). Viết công cụ Python tự động trích xuất nhật ký Kernel (`dmesg`) và trực quan hóa thành Biểu đồ nhiệt (Heatmap), giúp nhanh chóng nhận diện nguồn gốc và mục tiêu của các cuộc tấn công.
+\end{itemize}
+
+\subsection*{Sơ đồ Hệ thống Mạng (Topology)}
+
+Hình \ref{fig:topology_overview} mô tả chi tiết kiến trúc của mạng Campus 3 lớp được sử dụng xuyên suốt đồ án. Sơ đồ thể hiện rõ sự phân lập giữa các phân vùng (Internet, Core, Distribution, Access, DMZ), cấu hình địa chỉ IP, cũng như các đường truyền Primary và HA Backup.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.0\textwidth]{image/topology.png}
+    \caption{Kiến trúc tổng thể hệ thống mạng Campus 3 lớp mô phỏng trên Mininet}
+    \label{fig:topology_overview}
+\end{figure}

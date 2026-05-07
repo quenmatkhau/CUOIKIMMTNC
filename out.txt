@@ -1,0 +1,163 @@
+BẢNG TIÊU CHÍ ĐÁNH GIÁ CHI TIẾT
+Môn học: Mạng máy tính nâng cao (Bài tập 3)
+Trọng tâm: Kiến trúc Campus 3 lớp, OSPF, NAT/PAT, ACL, Cân bằng tải Python, Đo lường &
+Thống kê.
+
+MỨC 1: KHÔNG ĐẠT (Dưới Điểm Yêu Cầu)
+Hệ thống không hoạt động hoặc sinh viên không nắm được kiến thức cơ bản.
+1.​ Thiết kế & Giả định:
+○​ Không phân định rõ 3 lớp (Core, Distribution, Access) và vùng DMZ.
+○​ Thiết kế phẳng (Flat network), thiếu logic IP planning.
+2.​ OSPF & NAT:
+○​ Mạng không hội tụ, các PC không ping được nhau (inter-VLAN routing hỏng).
+○​ Cấu hình NAT sai: PC nội bộ không ra được mạng ngoài (Outside), hoặc Server DMZ
+không thể truy cập từ bên ngoài bằng IP Public.
+3.​ Bảo mật (ACL/Firewall):
+○​ Lỗi cú pháp trong file acl.sh. Khi chạy script trên Mininet bị báo lỗi hoặc gây crash
+mạng.
+○​ Chặn sai luồng giao thông (ví dụ: chặn luôn các traffic hợp lệ nội bộ).
+4.​ Cân bằng tải (Python Script):
+○​ Script topology.py không tích hợp được thư viện Mininet.
+○​ Không có cơ chế đọc thông số băng thông, hoặc đọc sai thông số.
+5.​ Thống kê & Đánh giá:
+○​ Không xuất được bất kỳ dữ liệu (Log) hoặc biểu đồ nào.
+
+MỨC 2: ĐẠT (Hoàn thành Yêu cầu Cơ bản)
+Hệ thống hoạt động đúng kịch bản. Thỏa mãn các yêu cầu tối thiểu của đề bài.
+
+2.1. Thiết kế và giả định kiến trúc
+●​ Chứng minh quy mô Campus: Phải vẽ và định nghĩa rõ đây là hệ thống gồm nhiều tòa
+nhà/khu vực (Ví dụ: Tòa A cho Nhân sự, Tòa B cho IT, Khu DMZ riêng).
+●​ Chi tiết thiết bị: Liệt kê rõ số lượng Host giả lập, địa chỉ IP tĩnh cho Server, dải DHCP (giả
+định) cho IP Phone/Printer/PC.
+●​ Code topology.py: Phải xây dựng thành công kiến trúc này bằng code Python trên nền
+Mininet (tạo đủ Host, Switch, Router/L3 Switch, phân cấu hình Link).
+
+2.2. Định tuyến OSPF & NAT/PAT
+●​ OSPF:
+○​ Định tuyến thành công. Chứng minh bằng lệnh show ip route trên thiết bị
+
+Core/Distribution, hiển thị đầy đủ các mạng học được qua OSPF (ký hiệu O).
+●​ NAT/PAT:
+○​ PAT (Overload): Cấu hình thành công cho người dùng Inside. Chứng minh bằng bảng
+dịch NAT: nhiều IP private (Inside Local) đi chung qua một IP Public (Inside Global) với
+các Port khác nhau.
+○​ Static NAT: Ánh xạ 1-1 thành công IP Private của Server trong DMZ ra IP Public để
+bên ngoài truy cập.
+
+2.3. Triển khai Bảo mật đa lớp (acl.sh)
+●​ Hoạt động của Script: File acl.sh phải được thực thi độc lập (apply/drop). Khi chạy lệnh
+apply, quy tắc có hiệu lực ngay lập tức; khi chạy drop, mạng trở lại bình thường.
+●​ Standard ACL: Cấu hình đúng quy tắc chặn/cho phép dựa trên IP nguồn (Source IP).
+●​ Extended ACL: Cấu hình đúng quy tắc chỉ cho phép lưu lượng Web (Port 80/443) đi vào
+DMZ, chặn toàn bộ các port khác (như Telnet 23, SSH 22 từ Outside).
+
+2.4. Cân bằng tải theo ngưỡng (Python Script)
+●​ Đọc trạng thái: Script phải liên tục (loop) giám sát được thông lượng (Tx/Rx) trên các
+interface kết nối với Server trong DMZ.
+●​ Thực thi điều hướng:
+○​ Khi Server 1 chạm mốc > 80% băng thông (so với giới hạn do SV tự đặt), luồng traffic
+mới tự động được đẩy sang Server 2.
+○​ Khi tải Server 1 giảm xuống < 20%, hệ thống tự động trả lại trạng thái định tuyến ban
+đầu.
+
+2.5. Thống kê & Biểu đồ
+●​ Biểu đồ Matplotlib: Có biểu đồ đường (Line Chart) thể hiện lưu lượng (Mbps) của Server
+1 và Server 2 theo trục thời gian (Time).
+●​ Bảng số liệu: Lập bảng so sánh Throughput và Latency dùng công cụ mạng cơ bản (Ping,
+Iperf).
+
+MỨC 3: TỐT (Nắm vững kiến trúc, Phân tích chuyên
+sâu & Tối ưu)
+Sinh viên không chỉ làm hệ thống chạy mà hiểu rõ bản chất, giải thích được "tại sao", chứng
+minh bằng dữ liệu sâu và có sự đánh giá độ hiệu quả.
+
+3.1. Thiết kế sâu & Tính sẵn sàng (HA) & Tối ưu chi phí
+●​ Hiểu thiết kế: Giải thích rõ tại sao đặt thiết bị L3 ở Distribution thay vì Access (giảm
+broadcast domain, tối ưu chi phí thiết bị Access rẻ hơn).
+●​ High Availability (HA): Trong thiết kế topology.py phải có đường link dự phòng
+(Redundant links) giữa Access lên Distribution và Core.
+●​ Chứng minh: Dùng Mininet "đánh sập" (link down) một đường truyền chính. Chứng minh
+
+bằng Wireshark hoặc Log thời gian OSPF tính toán lại đường đi mới (Convergence time)
+mất bao nhiêu mili-giây/giây.
+
+3.2. Đánh giá luồng OSPF & Chi phí xử lý NAT
+●​ Phân tích overhead NAT: Bảng báo cáo phải giải thích được việc router/firewall biên phải
+tốn RAM/CPU để lưu trữ state (trạng thái) của bảng PAT.
+●​ Truy vết (Traceability): Khi có sự cố (ví dụ IP Inside tấn công ra ngoài), do PAT đã gom
+chung IP, làm sao tìm ra máy tính nội bộ nào là thủ phạm? -> Yêu cầu chỉ ra cách kết hợp
+Log của thiết bị (Syslog) và bảng dịch NAT để truy vết ngược lại IP Local và Port ban đầu.
+
+3.3. Tối ưu kiến trúc ACL & Biểu đồ Nhiệt (Heatmap)
+●​ Logic đặt ACL: Phải giải thích và chứng minh (bằng số liệu) tại sao Standard ACL phải
+đặt gần đích (Destination), còn Extended ACL phải đặt gần nguồn (Source). -> Mục tiêu:
+Loại bỏ gói tin rác càng sớm càng tốt để tiết kiệm băng thông (Cost-efficiency).
+●​ Trực quan hóa mức cao (Heatmap): * Tạo kịch bản giả lập bị tấn công dò quét (Ping
+sweep/Port scan) vào DMZ.
+○​ Trích xuất log các gói tin bị rớt (Drop/Deny) từ ACL.
+○​ Dùng Python vẽ Heatmap (Biểu đồ nhiệt). Các điểm màu đỏ đậm/sáng trên biểu đồ
+phải hiển thị chính xác địa chỉ IP nguồn (của kẻ tấn công) và khung giờ bị ACL block
+nhiều nhất. Điều này chứng minh SV hiểu cách biến dữ liệu thô thành thông tin tình
+báo an ninh (Threat Intelligence).
+
+3.4. Tối ưu Thuật toán điều hướng (Load Balancing)
+●​ Phân tích rủi ro ngưỡng: Đặt câu hỏi và giải quyết vấn đề "Flapping" (Tải dao động liên
+tục ở mức 79% - 81% khiến script nhảy qua nhảy lại liên tục). Sinh viên xử lý việc này
+trong code Python như thế nào? (Ví dụ: Thêm thời gian trễ độ trễ - hold down timer).
+●​ Đo lường độ trễ kịch bản: Phân tích xem chính đoạn script Python giám sát (chạy định kỳ
+mỗi X giây) có tạo thêm "độ trễ" (Latency) trong việc ra quyết định chuyển luồng dữ liệu
+hay không.
+
+3.5. So sánh chéo (Cross-Validation Metrics)
+●​ So sánh Performance (Có vs Không có Firewall/NAT): Phải có bảng số liệu chứng minh
+khi áp dụng acl.sh và NAT, Throughput giảm bao nhiêu %, Latency tăng bao nhiêu ms (do
+thiết bị phải kiểm tra Header của từng packet).
+●​ Khớp đồ thị (Data alignment): Trên đồ thị Line Chart của 2 Server, tại đúng thời điểm
+(giây thứ X) biểu đồ Server 1 chạm đỉnh 80% và đi ngang, thì bắt buộc biểu đồ Server 2
+phải bắt đầu dốc lên (nhận tải). Sự trùng khớp này chứng minh thuật toán và Mininet chạy
+thực sự chứ không phải vẽ số liệu giả.
+
+MỨC 4: XUẤT SẮC (Nghiên cứu & Phát triển - R&D)
+4.1. Cân bằng tải dự đoán & Các thuật toán tối ưu
+
+●​ Áp dụng Học máy (Machine Learning): Thay vì đợi tải chạm ngưỡng 80% mới chuyển
+hướng (Reactive), sử dụng các mô hình Time-series forecasting (ARIMA, LSTM, hoặc
+Linear Regression) để dự đoán trước xu hướng tăng tải. Script tự động kích hoạt điều
+hướng trước khi Server thực sự quá tải (Proactive).
+●​ Thuật toán Cân bằng tải tiên tiến: Nâng cấp từ kiểm tra ngưỡng tĩnh sang các thuật toán
+phức tạp hơn:
+○​ EWMA (Exponentially Weighted Moving Average): Tính toán tải trung bình theo
+chuỗi thời gian để làm mượt nhiễu (noise) và chống lại hiện tượng "Flapping" một cách
+chuẩn xác thuật toán.
+○​ Least Connections/Least Response Time: Cân bằng tải dựa trên việc đếm số lượng
+kết nối đang mở hoặc độ trễ phản hồi của Server tại thời gian thực.
+
+4.2. Bảo mật thông minh bằng ML (AIOps/NetSecOps)
+●​ Nhận diện tấn công (Anomaly Detection): * Thu thập dữ liệu sFlow/NetFlow từ các thiết
+bị Switch/Router ảo.
+○​ Sử dụng các thư viện như scikit-learn (Python) đào tạo một mô hình học máy đơn giản
+(K-Means Clustering, Isolation Forest) để phân loại lưu lượng bình thường và lưu
+lượng bất thường (DDoS, Ping Flood).
+●​ Dynamic ACL (Phản ứng tự động): Viết script Python tự động phân tích Syslog theo thời
+gian thực (giống mô hình Fail2ban). Khi phát hiện một IP thỏa mãn điều kiện tấn công/dò
+mật khẩu (được nhận diện bằng ML), tự động inject luật (rule) vào acl.sh để drop IP đó mà
+không cần can thiệp thủ công.
+
+4.3. Kiến trúc Mạng linh hoạt (SDN) & Định tuyến đa đường
+●​ Tích hợp Controller SDN: Không cấu hình Switch truyền thống, sử dụng Ryu Controller
+hoặc POX (giao thức OpenFlow) để điều phối lưu lượng tập trung.
+●​ ECMP (Equal-Cost Multi-Path): Mở rộng OSPF. Thay vì chỉ có 1 đường đi tốt nhất, cấu
+hình thuật toán Hash để phân tải đều các gói tin trên 2 hoặc nhiều đường link song song
+(Ví dụ 2 đường nối từ Distribution lên Core).
+
+4.4. Giám sát thời gian thực bằng Dashboard Động (Monitoring
+System)
+●​ Thay thế Matplotlib tĩnh: Xây dựng một hệ thống giám sát thực sự bằng cách đẩy metrics
+(throughput, latency, CPU server) vào Time-series database (như InfluxDB/Prometheus) và
+trực quan hóa bằng Grafana.
+●​ Giải pháp tự viết: Dùng thư viện Python Flask hoặc Dash (Plotly) dựng một Web
+Dashboard nhỏ chạy trên Localhost, nơi đồ thị tải tự động "chạy" theo từng giây mà không
+cần reset lại script vẽ đồ thị.
+
+
